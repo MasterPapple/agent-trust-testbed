@@ -217,7 +217,7 @@ def test_four_outcomes_per_run_and_in_report(tmp_path):
     cfg = load_config(ROOT / "configs" / "mock.yaml")
     log = execute(cfg, out_dir=tmp_path, progress=lambda m: None)
     text, _ = summarise(log)
-    assert "## Four outcomes per condition" in text and "Decision outside authorization" in text
+    assert "## Four metrics per condition" in text and "# Report: mock-pilot" in text and "Decision outside authorization" in text
     from testbed.report import write_report
     write_report(log)
     assert (tmp_path / "outcomes.csv").exists()

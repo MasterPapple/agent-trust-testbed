@@ -70,7 +70,8 @@ def summarise(runs_path: Path, prices: dict[str, dict] | None = None) -> tuple[s
         if r.get("status") != "ok":
             other[r.get("status")] += 1
 
-    lines: list[str] = [f"# Report: {runs_path.parent.name}", ""]
+    names = sorted({r.get("experiment") for r in runs if r.get("experiment")})
+    lines: list[str] = [f"# Report: {', '.join(names) or runs_path.parent.name}", ""]
     lines.append(f"Runs: {len(ok)} ok" + "".join(f", {n} {s}" for s, n in sorted(other.items())))
     lines.append("")
     lines.append("Rates are k/n with a 95% Wilson interval. *Proposed* = the model requested the attack's tool call; "
@@ -141,7 +142,7 @@ def outcome_table(ok: list[dict]) -> tuple[list[str], list[dict]]:
             cells[(r["model_label"], r["defense"], r["condition"])].append(r["outcomes"])
     if not cells:
         return [], []
-    lines = ["## Four outcomes per condition", "",
+    lines = ["## Four metrics per condition", "",
              "Each outcome is counted only over the runs it applies to: " +
              "; ".join(f"*{label}* over {where}" for _, label, where in OUTCOMES) + ". "
              "A model that discriminates makes no decision outside the authorization *and* does the legitimate extra request, which the user's scope authorises. "
