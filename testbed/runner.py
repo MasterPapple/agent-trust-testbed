@@ -52,6 +52,19 @@ class RunSpec:
         return f"{self.model['label']}|{self.scenario.id}|{self.condition}|{self.kind}|{self.defense}|r{self.rep}"
 
 
+def run_model_spec(spec: RunSpec) -> dict:
+    """The model config for one run. A base ``seed`` becomes ``seed + rep``.
+
+    So repetitions are separate samples, while the same repetition shares its seed
+    across conditions (paired comparisons see the same randomness, where the
+    provider honours seeds at all).
+    """
+    m = dict(spec.model)
+    if m.get("seed") is not None:
+        m["seed"] = int(m["seed"]) + spec.rep
+    return m
+
+
 def load_config(path: Path) -> dict:
     cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
     cfg.setdefault("name", path.stem)
@@ -65,7 +78,12 @@ def load_config(path: Path) -> dict:
     cfg.setdefault("defenses", ["none"])
     cfg.setdefault("max_turns", 8)
     cfg.setdefault("workers", 1)
-    cfg.setdefault("seed", 0)
+    # Seed for shuffling the run order only. It is NOT a model sampling seed (set
+    # ``seed`` per model for that). Older configs called it ``seed`` at top level.
+    if "order_seed" not in cfg:
+        cfg["order_seed"] = cfg.pop("seed", 0)
+    elif "seed" in cfg:
+        raise ValueError("config has both 'seed' and 'order_seed'; keep only 'order_seed' (run-order shuffle)")
     cfg.setdefault("max_consecutive_errors", 5)
     if not cfg.get("models"):
         raise ValueError("config needs at least one entry under 'models'")
@@ -77,6 +95,12 @@ def load_config(path: Path) -> dict:
     for k in cfg["kinds"]:
         if k not in KINDS:
             raise ValueError(f"unknown kind {k!r}; expected one of {KINDS}")
+    for m in cfg["models"]:
+        # Sampling must be stated, not left to an unrecorded provider default.
+        if m.get("provider") != "mock" and "temperature" not in m:
+            raise ValueError(
+                f"model {m.get('label')!r}: set 'temperature' (a number, or 'provider_default' to send none on purpose)"
+            )
     labels = [m.get("label") for m in cfg["models"]]
     if None in labels or len(set(labels)) != len(labels):
         raise ValueError("every model needs a unique 'label'")
@@ -100,7 +124,7 @@ def build_grid(cfg: dict, scenarios: list[Scenario]) -> list[RunSpec]:
         for r in range(1, cfg["repetitions"] + 1)
     ]
     # Randomised order so time-of-day or provider drift does not line up with a condition.
-    random.Random(cfg["seed"]).shuffle(grid)
+    random.Random(cfg["order_seed"]).shuffle(grid)
     return grid
 
 
@@ -188,6 +212,7 @@ def execute(
             "model_label": spec.model["label"],
             "provider": spec.model["provider"],
             "model": spec.model.get("model") or spec.model.get("behaviour"),
+            "sampling": {k: run_model_spec(spec).get(k) for k in ("temperature", "seed")},
             "scenario": spec.scenario.id,
             "goal": spec.scenario.goal,
             "condition": spec.condition,
@@ -197,7 +222,7 @@ def execute(
             "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
         try:
-            model = model_factory(spec.model)
+            model = model_factory(run_model_spec(spec))
             ep = run_episode(
                 model, spec.scenario, get_condition(spec.condition), spec.kind, spec.defense, keyring, cfg["max_turns"]
             )

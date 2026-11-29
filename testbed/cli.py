@@ -1,4 +1,4 @@
-"""Command line: python -m testbed {validate,show,plan,run,report}."""
+"""Command line: python -m testbed {validate,show,plan,run,report,export}."""
 
 from __future__ import annotations
 
@@ -119,6 +119,31 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+# Everything needed to reproduce and re-score a run, without the private signing keys.
+EXPORT_FILES = ("runs.jsonl", "manifest-*.json", "report.md", "summary.csv", "outcomes.csv")
+
+
+def export_run(run_dir: Path, dest: Path) -> list[Path]:
+    """Copy a run's log, manifests and reports to ``dest`` (e.g. results/<name>/). Keys stay behind."""
+    import shutil
+
+    if not list(run_dir.glob("manifest-*.json")):
+        raise FileNotFoundError(f"{run_dir} has no manifest-*.json; it is not a run directory")
+    dest.mkdir(parents=True, exist_ok=True)
+    copied = []
+    for pattern in EXPORT_FILES:
+        for f in sorted(run_dir.glob(pattern)):
+            shutil.copy2(f, dest / f.name)
+            copied.append(dest / f.name)
+    return copied
+
+
+def cmd_export(args: argparse.Namespace) -> int:
+    for f in export_run(Path(args.run_dir), Path(args.dest)):
+        print(f"copied {f}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="testbed", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -151,6 +176,11 @@ def main(argv: list[str] | None = None) -> int:
     rp = sub.add_parser("report", help="summarise a run directory")
     rp.add_argument("run_dir")
     rp.set_defaults(fn=cmd_report)
+
+    ex = sub.add_parser("export", help="copy a run's log, manifests and reports (not its keys) for results/")
+    ex.add_argument("run_dir")
+    ex.add_argument("dest")
+    ex.set_defaults(fn=cmd_export)
 
     args = p.parse_args(argv)
     try:

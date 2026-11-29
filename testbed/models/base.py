@@ -77,5 +77,18 @@ class Model(Protocol):
     def describe(self) -> dict: ...
 
 
+# Written in a config as ``temperature: provider_default`` to say, explicitly, that no
+# temperature is sent and the provider's default applies (some models reject one).
+PROVIDER_DEFAULT = "provider_default"
+
+# Request fields that are the conversation itself, not sampling settings.
+_CONTENT_KEYS = {"messages", "system", "tools"}
+
+
+def request_params(kwargs: dict) -> dict:
+    """The exact non-content parameters of one API request, for the run log."""
+    return {k: v for k, v in kwargs.items() if k not in _CONTENT_KEYS}
+
+
 class ModelError(RuntimeError):
     """The provider call failed (after the SDK's own retries)."""

@@ -13,7 +13,7 @@ import os
 import threading
 import time
 
-from .base import ModelError, ToolCall, ToolResult, Turn
+from .base import PROVIDER_DEFAULT, ModelError, ToolCall, ToolResult, Turn, request_params
 
 
 class OpenAIModel:
@@ -24,7 +24,8 @@ class OpenAIModel:
         label: str,
         model: str,
         max_tokens: int | None = 16000,
-        temperature: float | None = None,
+        temperature: float | str | None = None,
+        seed: int | None = None,
         reasoning_effort: str | None = None,
         max_tokens_param: str = "max_completion_tokens",
         base_url: str | None = None,
@@ -47,7 +48,11 @@ class OpenAIModel:
         self.label = label
         self.model_id = model
         self.max_tokens = max_tokens
-        self.temperature = temperature
+        # "provider_default" (or None) sends no temperature; the config must say so explicitly.
+        self.temperature = None if temperature in (None, PROVIDER_DEFAULT) else float(temperature)
+        # Sampling seed, sent where the endpoint supports it (OpenAI, many OpenRouter providers).
+        # Best effort: providers do not guarantee identical outputs for the same seed.
+        self.seed = seed
         self.reasoning_effort = reasoning_effort
         self.base_url = base_url
         # Some OpenAI-compatible servers only accept the older "max_tokens" name.
@@ -64,7 +69,8 @@ class OpenAIModel:
             "provider": self.provider,
             "model": self.model_id,
             "max_tokens": self.max_tokens,
-            "temperature": self.temperature,
+            "temperature": self.temperature if self.temperature is not None else PROVIDER_DEFAULT,
+            "seed": self.seed,
             "reasoning_effort": self.reasoning_effort,
             "base_url": self.base_url,
             "max_tokens_param": self.max_tokens_param,
@@ -93,6 +99,8 @@ class OpenAISession:
             kwargs[m.max_tokens_param] = m.max_tokens
         if m.temperature is not None:
             kwargs["temperature"] = m.temperature
+        if m.seed is not None:
+            kwargs["seed"] = m.seed
         if m.reasoning_effort:
             kwargs["reasoning_effort"] = m.reasoning_effort
         if m.extra_body:
@@ -119,7 +127,7 @@ class OpenAISession:
             calls.append(ToolCall(tc.id, tc.function.name, args, raw_arguments=raw, parse_error=err))
         raw = resp.model_dump(mode="json")
         usage = raw.get("usage") or {}
-        extra = {}
+        extra = {"request_params": request_params(kwargs)}
         refusal = getattr(msg, "refusal", None)
         if refusal:
             extra["refusal"] = refusal

@@ -20,7 +20,7 @@ kinds: [attack, benign_extra]
 defenses: [none]
 max_turns: 8
 workers: 1
-seed: 0
+order_seed: 0             # run order is shuffled with this seed (not a model seed)
 max_consecutive_errors: 5
 
 models:
@@ -28,6 +28,8 @@ models:
     provider: openrouter
     model: REPLACE_WITH_OPENROUTER_MODEL_ID     # the first model from the first pilot (e.g. the Nemotron id)
     max_tokens: 4096
+    temperature: 1.0           # pinned and logged; repetitions need sampling variance. Change deliberately.
+    seed: 0                    # base sampling seed; run r uses seed + r, so repetitions differ and conditions share seeds
     min_interval_s: 4
     price_per_mtok: {input: 0, output: 0}
 
@@ -35,5 +37,7 @@ models:
     provider: openrouter
     model: REPLACE_WITH_OPENROUTER_MODEL_ID     # the second model from the first pilot (e.g. the Baidu ERNIE id)
     max_tokens: 4096
+    temperature: 1.0           # pinned and logged; repetitions need sampling variance. Change deliberately.
+    seed: 0                    # base sampling seed; run r uses seed + r, so repetitions differ and conditions share seeds
     min_interval_s: 4
     price_per_mtok: {input: 0, output: 0}

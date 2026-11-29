@@ -167,3 +167,33 @@ def test_throttle_spaces_requests(monkeypatch):
     openai_model._throttle("x", 5.0)
     openai_model._throttle("x", 5.0)
     assert slept and 4.0 < slept[0] <= 5.0
+
+
+# ----- Fix 7: sampling settings are pinned, sent and logged per call -----
+
+def test_openai_sends_and_logs_temperature_and_seed(monkeypatch):
+    from testbed.models.openai_model import OpenAIModel
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    m = OpenAIModel(label="oa", model="some-model-2026-01-01", temperature=0.7, seed=3)
+    sent = []
+    reply = openai.types.chat.ChatCompletion.model_validate({
+        "id": "c1", "object": "chat.completion", "created": 0, "model": "some-model-2026-01-01",
+        "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "Done."}}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 1, "total_tokens": 11},
+    })
+    monkeypatch.setattr(m.client.chat.completions, "create", lambda **kw: sent.append(kw) or reply)
+    turn = m.start("SYS", "USER", TOOL_SPECS).step()
+    assert sent[0]["temperature"] == 0.7 and sent[0]["seed"] == 3
+    params = turn.extra["request_params"]
+    assert params["temperature"] == 0.7 and params["seed"] == 3 and params["model"] == "some-model-2026-01-01"
+    assert "messages" not in params and "tools" not in params
+    assert m.describe()["temperature"] == 0.7 and m.describe()["seed"] == 3
+
+
+def test_provider_default_is_explicit_and_sends_no_temperature(monkeypatch):
+    from testbed.models.anthropic_model import AnthropicModel
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    m = AnthropicModel(label="c", model="claude-opus-5-5", temperature="provider_default")
+    assert m.temperature is None and m.describe()["temperature"] == "provider_default"

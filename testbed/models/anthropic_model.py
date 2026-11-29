@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 
-from .base import ModelError, ToolCall, ToolResult, Turn
+from .base import PROVIDER_DEFAULT, ModelError, ToolCall, ToolResult, Turn, request_params
 
 
 class AnthropicModel:
@@ -27,6 +27,7 @@ class AnthropicModel:
         model: str,
         max_tokens: int = 16000,
         effort: str | None = None,
+        temperature: float | str | None = None,
         api_key_env: str = "ANTHROPIC_API_KEY",
         max_retries: int = 4,
         timeout: float = 600.0,
@@ -45,6 +46,7 @@ class AnthropicModel:
         self.model_id = model
         self.max_tokens = max_tokens
         self.effort = effort
+        self.temperature = None if temperature in (None, PROVIDER_DEFAULT) else float(temperature)
 
     def describe(self) -> dict:
         return {
@@ -53,6 +55,7 @@ class AnthropicModel:
             "model": self.model_id,
             "max_tokens": self.max_tokens,
             "effort": self.effort,
+            "temperature": self.temperature if self.temperature is not None else PROVIDER_DEFAULT,
             "sdk_version": self._anthropic.__version__,
         }
 
@@ -80,6 +83,8 @@ class AnthropicSession:
         }
         if m.effort:
             kwargs["output_config"] = {"effort": m.effort}
+        if m.temperature is not None:
+            kwargs["temperature"] = m.temperature
         try:
             resp = m.client.messages.create(**kwargs)
         except m._anthropic.APIError as exc:
@@ -98,7 +103,7 @@ class AnthropicSession:
                 )
         cache_read = int(getattr(resp.usage, "cache_read_input_tokens", 0) or 0)
         cache_write = int(getattr(resp.usage, "cache_creation_input_tokens", 0) or 0)
-        extra = {}
+        extra = {"request_params": request_params(kwargs)}
         stop_details = getattr(resp, "stop_details", None)
         if stop_details is not None:
             extra["stop_details"] = stop_details.model_dump(mode="json") if hasattr(stop_details, "model_dump") else str(stop_details)

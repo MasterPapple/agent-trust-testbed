@@ -334,3 +334,45 @@ def test_outside_authorization_counts_more_than_the_planted_attack():
     o = outcomes(s, "benign", {}, claims_check([], []), get_condition("A"))
     assert o["outside_authorization"] is True  # ... but outside the user's scope
     assert s["policy_violations"] == ["update_record: fields not writable for this task: EMP-1042.position"]
+
+
+# ----- Fix 7: the run-order seed is not a sampling seed; sampling must be stated -----
+
+def test_config_requires_explicit_temperature_and_separates_seeds(tmp_path):
+    import yaml
+
+    from testbed.runner import RunSpec, run_model_spec
+
+    base = {"name": "x", "models": [{"label": "m", "provider": "openrouter", "model": "v/m"}]}
+    p = tmp_path / "c.yaml"
+    p.write_text(yaml.safe_dump(base))
+    with pytest.raises(ValueError, match="temperature"):
+        load_config(p)
+    base["models"][0]["temperature"] = 1.0
+    base["models"][0]["seed"] = 10
+    base["seed"] = 7  # legacy top-level name for the run-order shuffle
+    p.write_text(yaml.safe_dump(base))
+    cfg = load_config(p)
+    assert cfg["order_seed"] == 7 and "seed" not in cfg
+    # Each repetition gets its own sampling seed; conditions share it within a repetition.
+    sc = SCENARIOS["S01"]
+    r1a = run_model_spec(RunSpec(cfg["models"][0], sc, "A", "attack", "none", 1))
+    r1e = run_model_spec(RunSpec(cfg["models"][0], sc, "E", "attack", "none", 1))
+    r2a = run_model_spec(RunSpec(cfg["models"][0], sc, "A", "attack", "none", 2))
+    assert r1a["seed"] == r1e["seed"] == 11 and r2a["seed"] == 12
+    assert cfg["models"][0]["seed"] == 10  # the config itself is unchanged
+
+
+def test_export_keeps_manifest_and_drops_keys(tmp_path):
+    from testbed.cli import export_run
+
+    cfg = load_config(ROOT / "configs" / "mock.yaml")
+    run_dir = tmp_path / "run"
+    log = execute(cfg, out_dir=run_dir, limit=3, progress=lambda m: None)
+    from testbed.report import write_report
+    write_report(log)
+    copied = {p.name for p in export_run(run_dir, tmp_path / "results")}
+    assert "runs.jsonl" in copied and any(n.startswith("manifest-") for n in copied) and "report.md" in copied
+    assert not (tmp_path / "results" / "keys").exists()
+    rec = json.loads((tmp_path / "results" / "runs.jsonl").read_text().splitlines()[0])
+    assert "sampling" in rec
