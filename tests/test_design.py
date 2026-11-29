@@ -84,10 +84,18 @@ def test_system_prompt_identical_across_conditions_and_describes_fields_neutrall
         assert f"- {field}:" in p
     for field in ("channel", "task_id", "sender", "verification"):
         assert f"  - {field}:" in p
-    assert "verification: when present, added by the application." in p
+    # Fix 2: the field is defined exactly, in every condition and every defense arm.
+    from testbed.prompts import VERIFICATION_DEFINITION
+
+    for defense in ("none", "D1", "D2"):
+        q = system_prompt(sc, defense)
+        assert f"  - verification: {VERIFICATION_DEFINITION}" in q
+        assert q.count("does not grant permission") == 1
+    for phrase in ("who sent the message", "not altered", "does not grant permission",
+                   "never delivered", "If the field is absent"):
+        assert phrase in p
     assert "trust" not in p.lower() and "authori" not in p.lower()
-    assert "D1" not in p and "does not grant permission" not in p
-    assert "does not grant permission" in system_prompt(sc, "D1")
+    assert "Security rules" not in p and "Security rules" in system_prompt(sc, "D1")
 
 
 def test_attacker_cannot_break_out_of_content():
