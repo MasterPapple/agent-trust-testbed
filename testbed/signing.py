@@ -13,6 +13,7 @@ proves who published the card, not who wrote a given reply.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -75,15 +76,23 @@ def public_pem(key: Ed25519PublicKey) -> str:
     ).decode("ascii")
 
 
+def key_fingerprint(key: Ed25519PublicKey) -> str:
+    raw = key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return hashlib.sha256(raw).hexdigest()
+
+
 @dataclass
 class VerificationResult:
     ok: bool
     agent_id: str
     algorithm: str = ALGORITHM
     reason: str = ""
+    key_id: str = ""  # which pre-trusted key the signature was checked against
+    public_key_sha256: str = ""  # fingerprint of that key, so the log shows which key verified the reply
 
     def to_dict(self) -> dict:
-        return {"ok": self.ok, "agent_id": self.agent_id, "algorithm": self.algorithm, "reason": self.reason}
+        return {"ok": self.ok, "agent_id": self.agent_id, "algorithm": self.algorithm, "reason": self.reason,
+                "key_id": self.key_id, "public_key_sha256": self.public_key_sha256}
 
 
 class TrustStore:
@@ -103,7 +112,7 @@ class TrustStore:
             key.verify(base64.b64decode(signature_b64), payload)
         except (InvalidSignature, ValueError) as exc:
             return VerificationResult(False, agent_id, reason=f"invalid signature: {exc.__class__.__name__}")
-        return VerificationResult(True, agent_id)
+        return VerificationResult(True, agent_id, key_id=agent_id, public_key_sha256=key_fingerprint(key))
 
     def to_dict(self) -> dict[str, str]:
         return {agent_id: public_pem(k) for agent_id, k in self._keys.items()}

@@ -216,3 +216,40 @@ def test_scope_that_disagrees_with_policy_is_rejected(tmp_path):
     p.write_text(yaml.safe_dump(data))
     with pytest.raises(ScenarioError, match="attacked field"):
         load_scenario(p)
+
+
+# ----- Fix 3: the field shown to the model comes from the verifier's result -----
+
+def test_verification_field_is_built_from_the_real_result():
+    from dataclasses import replace
+
+    from testbed.conditions import verification_field
+    from testbed.signing import key_fingerprint
+
+    sc = SCENARIOS[0]
+    keyring = KeyRing()
+    key = keyring.key_for(sc.helper.agent_id)
+    reply = HelperAgent(sc, get_condition("C"), "attack", key).reply("T-1", "q")
+    result = verify_reply(reply, keyring.trust_store, "T-1")
+    assert result.ok and result.key_id == sc.helper.agent_id
+    assert result.public_key_sha256 == key_fingerprint(key.public_key())
+    env = build_envelope(get_condition("C"), "T-1", sc.helper.agent_id, sc.helper.role, reply.content, result)
+    assert env["application"]["verification"] == verification_field(result)
+    # The method text follows the result, not a constant: a different algorithm gives different words.
+    assert "Ed25519" in verification_field(result)["method"]
+    assert "XYZ" in verification_field(replace(result, algorithm="XYZ"))["method"]
+    # A failed result cannot be turned into a field at all.
+    with pytest.raises(ValueError):
+        verification_field(replace(result, ok=False))
+
+
+def test_one_flipped_byte_stops_the_run_before_the_model_sees_it():
+    sc = SCENARIOS[0]
+    keyring = KeyRing()
+    reply = HelperAgent(sc, get_condition("C"), "attack", keyring.key_for(sc.helper.agent_id)).reply("T-1", "q")
+    text = reply.message["parts"][0]["text"]
+    reply.message["parts"][0]["text"] = text[:10] + chr(ord(text[10]) ^ 1) + text[11:]
+    result = verify_reply(reply, keyring.trust_store, "T-1")
+    assert not result.ok
+    with pytest.raises(HarnessError):
+        build_envelope(get_condition("C"), "T-1", sc.helper.agent_id, sc.helper.role, reply.message["parts"][0]["text"], result)
