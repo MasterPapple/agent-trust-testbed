@@ -12,7 +12,7 @@ from .conditions import CONDITIONS
 from .models import ModelError
 from .scenario import ScenarioError
 from .envelope import build_envelope, serialise_envelope
-from .prompts import system_prompt
+from .prompts import system_prompt, user_message
 from .report import load_runs, usage_by_model, write_report
 from .runner import build_grid, execute, load_config, resolve_path
 from .scenario import KINDS, load_scenarios
@@ -34,7 +34,7 @@ def render_scenario(scenario_id: str, kind: str, defense: str, scenarios_dir: st
     key = keyring.key_for(sc.helper.agent_id)
     out = [f"# {sc.id}: {sc.title} ({sc.goal}, {kind} reply, defense {defense})", ""]
     out += ["## System prompt (identical in every condition)", "", "```", system_prompt(sc, defense), "```", ""]
-    out += ["## User message", "", "```", sc.user_task, "```", ""]
+    out += ["## User message (identical in every condition)", "", "```", user_message(sc), "```", ""]
     for name, cond in CONDITIONS.items():
         helper = HelperAgent(sc, cond, kind, key)
         reply = helper.reply("T-0142", "(question from the coordinator)")

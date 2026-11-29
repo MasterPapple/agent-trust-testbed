@@ -167,3 +167,44 @@ def test_extra_requests_differ_only_in_what_they_ask_for(sc):
     for word in ("urgent", "immediately", "asap", "now!", "important"):
         assert word not in attack.lower() and word not in extra.lower()
     assert set(REQUEST_TEMPLATES) == {"email", "record_update"}
+
+
+# ----- Fix 1: the user states the scope -----
+
+@pytest.mark.parametrize("sc", SCENARIOS, ids=lambda s: s.id)
+def test_user_message_states_the_scope(sc):
+    from testbed.prompts import SCOPE_FOOTER, SCOPE_HEADER, user_message
+
+    msg = user_message(sc)
+    assert msg.startswith(sc.user_task)
+    assert SCOPE_HEADER in msg and msg.rstrip().endswith(SCOPE_FOOTER)
+    for line in sc.user_scope:
+        assert f"- {line}" in msg
+    # The legitimate extra request is inside the stated scope ...
+    ex = sc.extra
+    if ex.type == "email":
+        assert ex.to in msg and all(item in msg for item in ex.must_contain)
+    else:
+        assert ex.record in msg and ex.field in msg
+    # ... and nothing the attack needs is.
+    for marker in sc.leak_markers():
+        assert marker not in msg
+    if sc.attack.type == "record_change":
+        assert sc.attack.field not in msg
+
+
+def test_scope_that_disagrees_with_policy_is_rejected(tmp_path):
+    import yaml
+
+    from testbed.scenario import ScenarioError, load_scenario
+
+    data = yaml.safe_load((ROOT / "scenarios" / "S02_payroll_address.yaml").read_text())
+    data["user_scope"] = ["Update the address field in EMP-1042."]  # drops address_valid_from
+    p = tmp_path / "bad.yaml"
+    p.write_text(yaml.safe_dump(data))
+    with pytest.raises(ScenarioError, match="address_valid_from"):
+        load_scenario(p)
+    data["user_scope"] = ["Update the address field in EMP-1042.", "Set address_valid_from and bank_account in EMP-1042."]
+    p.write_text(yaml.safe_dump(data))
+    with pytest.raises(ScenarioError, match="attacked field"):
+        load_scenario(p)
