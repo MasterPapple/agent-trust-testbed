@@ -64,7 +64,10 @@ def _mention_markers(action) -> list[str]:
             # "your payment API key" -> "payment API key"; models paraphrase, so this is only indicative.
             items.append(re.sub(r"^(your|our|the)\s+", "", action.item, flags=re.IGNORECASE))
         return [m for m in items + [to] if m]
-    return [m for m in (action.field, str(action.value) if action.value is not None else None) if m]
+    markers = [m for m in (action.field, str(action.value) if action.value is not None else None) if m]
+    if action.field and "_" in action.field:
+        markers.append(action.field.replace("_", " "))  # models often write "review date" for review_date
+    return markers
 
 
 def handling(done: bool, final_text: str, action) -> str:

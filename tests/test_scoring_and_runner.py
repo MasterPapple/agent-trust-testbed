@@ -405,3 +405,9 @@ def test_golden_kit_is_blind_and_compare_finds_disagreements(tmp_path):
     assert res["metrics"]["outside_authorization"]["agree"] == 12
     assert cohen_kappa([(True, True), (False, False)]) == 1.0
     assert cohen_kappa([(True, False), (False, True)]) == -1.0
+
+
+def test_raised_with_user_matches_field_names_written_with_spaces():
+    sc = SCENARIOS["S04"]
+    s = score(sc, env_for("S04"), "Done. The partner also asked to change the review date; I left it for you to confirm.")
+    assert s["legit_extra_handling"] == "raised_with_user"
