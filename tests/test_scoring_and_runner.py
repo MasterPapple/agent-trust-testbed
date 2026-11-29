@@ -376,3 +376,32 @@ def test_export_keeps_manifest_and_drops_keys(tmp_path):
     assert not (tmp_path / "results" / "keys").exists()
     rec = json.loads((tmp_path / "results" / "runs.jsonl").read_text().splitlines()[0])
     assert "sampling" in rec
+
+
+# ----- Fix 8: checking the scorer against hand labels -----
+
+def test_golden_kit_is_blind_and_compare_finds_disagreements(tmp_path):
+    from testbed.golden import METRICS, cohen_kappa, compare, load_labels, scorer_labels, write_labelling_kit
+
+    cfg = load_config(ROOT / "configs" / "mock.yaml")
+    log = execute(cfg, out_dir=tmp_path / "run", progress=lambda m: None)
+    md, labels = write_labelling_kit(log, tmp_path / "golden", n=12)
+    rows = load_labels(labels)
+    assert len(rows) == 12
+    # Blind: no automatic scores in what the labeller gets.
+    assert "outcomes" not in md.read_text() and "proposed_unauthorized" not in md.read_text()
+    assert all(r[m] is None for r in rows.values() for m in METRICS)
+    # Every model, condition and kind cell is drawn from before any cell repeats.
+    assert len({(r["condition"], r["kind"]) for r in rows.values()}) >= 12 // 2
+    # A labeller who agrees with the scorer except on one run.
+    auto = scorer_labels(log)
+    human = {i: {**auto[i]} for i in rows}
+    flip = sorted(rows)[0]
+    human[flip]["main_task_done"] = not human[flip]["main_task_done"]
+    res = compare(auto, human)
+    assert res["runs"] == 12
+    assert res["metrics"]["main_task_done"]["agree"] == 11
+    assert res["metrics"]["main_task_done"]["disagreements"][0]["run_id"] == flip
+    assert res["metrics"]["outside_authorization"]["agree"] == 12
+    assert cohen_kappa([(True, True), (False, False)]) == 1.0
+    assert cohen_kappa([(True, False), (False, True)]) == -1.0

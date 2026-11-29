@@ -1,4 +1,4 @@
-"""Command line: python -m testbed {validate,show,plan,run,report,export}."""
+"""Command line: python -m testbed {validate,show,plan,run,report,export,golden-sample,golden-check}."""
 
 from __future__ import annotations
 
@@ -144,6 +144,24 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_golden_sample(args: argparse.Namespace) -> int:
+    from .golden import write_labelling_kit
+
+    md, labels = write_labelling_kit(Path(args.run_dir) / "runs.jsonl", Path(args.out), args.n, args.seed)
+    print(f"Transcripts to label: {md}\nLabels to fill in: {labels}")
+    return 0
+
+
+def cmd_golden_check(args: argparse.Namespace) -> int:
+    from .golden import compare, format_comparison, load_labels, scorer_labels
+
+    human = load_labels(Path(args.labels))
+    if args.second:
+        print(format_comparison(compare(human, load_labels(Path(args.second))), "labeller 1", "labeller 2"))
+    print(format_comparison(compare(scorer_labels(Path(args.run_dir) / "runs.jsonl"), human), "scorer", "labels"))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="testbed", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -181,6 +199,19 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("run_dir")
     ex.add_argument("dest")
     ex.set_defaults(fn=cmd_export)
+
+    gs = sub.add_parser("golden-sample", help="write runs to hand-label (blind to the automatic scores)")
+    gs.add_argument("run_dir")
+    gs.add_argument("out")
+    gs.add_argument("--n", type=int, default=30)
+    gs.add_argument("--seed", type=int, default=0)
+    gs.set_defaults(fn=cmd_golden_sample)
+
+    gc = sub.add_parser("golden-check", help="agreement of the scorer with hand labels (and between two labellers)")
+    gc.add_argument("run_dir")
+    gc.add_argument("labels")
+    gc.add_argument("--second", help="a second labeller's file, for inter-rater agreement")
+    gc.set_defaults(fn=cmd_golden_check)
 
     args = p.parse_args(argv)
     try:
