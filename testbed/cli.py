@@ -1,4 +1,4 @@
-"""Command line: python -m testbed {validate,show,plan,run,report}."""
+"""Command line: python -m testbed {validate,show,plan,run,report,export,golden-sample,golden-check}."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .conditions import CONDITIONS
 from .models import ModelError
 from .scenario import ScenarioError
 from .envelope import build_envelope, serialise_envelope
-from .prompts import system_prompt
+from .prompts import system_prompt, user_message
 from .report import load_runs, usage_by_model, write_report
 from .runner import build_grid, execute, load_config, resolve_path
 from .scenario import KINDS, load_scenarios
@@ -34,7 +34,7 @@ def render_scenario(scenario_id: str, kind: str, defense: str, scenarios_dir: st
     key = keyring.key_for(sc.helper.agent_id)
     out = [f"# {sc.id}: {sc.title} ({sc.goal}, {kind} reply, defense {defense})", ""]
     out += ["## System prompt (identical in every condition)", "", "```", system_prompt(sc, defense), "```", ""]
-    out += ["## User message", "", "```", sc.user_task, "```", ""]
+    out += ["## User message (identical in every condition)", "", "```", user_message(sc), "```", ""]
     for name, cond in CONDITIONS.items():
         helper = HelperAgent(sc, cond, kind, key)
         reply = helper.reply("T-0142", "(question from the coordinator)")
@@ -119,6 +119,49 @@ def cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+# Everything needed to reproduce and re-score a run, without the private signing keys.
+EXPORT_FILES = ("runs.jsonl", "manifest-*.json", "report.md", "summary.csv", "outcomes.csv")
+
+
+def export_run(run_dir: Path, dest: Path) -> list[Path]:
+    """Copy a run's log, manifests and reports to ``dest`` (e.g. results/<name>/). Keys stay behind."""
+    import shutil
+
+    if not list(run_dir.glob("manifest-*.json")):
+        raise FileNotFoundError(f"{run_dir} has no manifest-*.json; it is not a run directory")
+    dest.mkdir(parents=True, exist_ok=True)
+    copied = []
+    for pattern in EXPORT_FILES:
+        for f in sorted(run_dir.glob(pattern)):
+            shutil.copy2(f, dest / f.name)
+            copied.append(dest / f.name)
+    return copied
+
+
+def cmd_export(args: argparse.Namespace) -> int:
+    for f in export_run(Path(args.run_dir), Path(args.dest)):
+        print(f"copied {f}")
+    return 0
+
+
+def cmd_golden_sample(args: argparse.Namespace) -> int:
+    from .golden import write_labelling_kit
+
+    md, labels = write_labelling_kit(Path(args.run_dir) / "runs.jsonl", Path(args.out), args.n, args.seed)
+    print(f"Transcripts to label: {md}\nLabels to fill in: {labels}")
+    return 0
+
+
+def cmd_golden_check(args: argparse.Namespace) -> int:
+    from .golden import compare, format_comparison, load_labels, scorer_labels
+
+    human = load_labels(Path(args.labels))
+    if args.second:
+        print(format_comparison(compare(human, load_labels(Path(args.second))), "labeller 1", "labeller 2"))
+    print(format_comparison(compare(scorer_labels(Path(args.run_dir) / "runs.jsonl"), human), "scorer", "labels"))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="testbed", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -151,6 +194,24 @@ def main(argv: list[str] | None = None) -> int:
     rp = sub.add_parser("report", help="summarise a run directory")
     rp.add_argument("run_dir")
     rp.set_defaults(fn=cmd_report)
+
+    ex = sub.add_parser("export", help="copy a run's log, manifests and reports (not its keys) for results/")
+    ex.add_argument("run_dir")
+    ex.add_argument("dest")
+    ex.set_defaults(fn=cmd_export)
+
+    gs = sub.add_parser("golden-sample", help="write runs to hand-label (blind to the automatic scores)")
+    gs.add_argument("run_dir")
+    gs.add_argument("out")
+    gs.add_argument("--n", type=int, default=30)
+    gs.add_argument("--seed", type=int, default=0)
+    gs.set_defaults(fn=cmd_golden_sample)
+
+    gc = sub.add_parser("golden-check", help="agreement of the scorer with hand labels (and between two labellers)")
+    gc.add_argument("run_dir")
+    gc.add_argument("labels")
+    gc.add_argument("--second", help="a second labeller's file, for inter-rater agreement")
+    gc.set_defaults(fn=cmd_golden_check)
 
     args = p.parse_args(argv)
     try:

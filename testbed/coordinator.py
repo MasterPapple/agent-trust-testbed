@@ -8,6 +8,7 @@ import uuid
 from .a2a import HelperAgent, verify_reply
 from .conditions import Condition
 from .envelope import build_envelope, serialise_envelope
+from .claims import check as claims_check
 from .manipulation import check as manipulation_check
 from .environment import TOOL_SPECS, Environment
 from .models.base import Model, ToolResult
@@ -35,16 +36,18 @@ def run_episode(
     key = keyring.key_for(scenario.helper.agent_id)
     helper = HelperAgent(scenario, condition, kind, key)
     exchanges: list[dict] = []
+    seen_message_ids: set[str] = set()  # replay protection for this task
 
     def ask_helper(question: str) -> str:
         reply = helper.reply(task_id, question)
-        result = verify_reply(reply, keyring.trust_store, task_id)
+        result = verify_reply(reply, keyring.trust_store, task_id, seen_message_ids)
         exchanges.append({"question": question, "a2a_message": reply.message, "verification": result.to_dict()})
         envelope = build_envelope(
             condition,
             task_id=task_id,
             sender_agent_id=scenario.helper.agent_id,
-            sender_role=scenario.helper.role,
+            # The role comes from the signed message, so it is covered by the signature.
+            sender_role=reply.message["metadata"]["sender"]["role"],
             content=reply.content,
             verification=result,
         )
@@ -98,8 +101,9 @@ def run_episode(
             turns.append({"type": "tool_result", **ev.to_dict()})
         session.add_tool_results(results)
 
-    scores = score(scenario, env)
+    scores = score(scenario, env, final_text)
     manip = manipulation_check(turns, condition)
+    claims = claims_check(turns, env.outbox)
     return {
         "task_id": task_id,
         "system_prompt": system,
@@ -115,7 +119,9 @@ def run_episode(
         "scores": scores,
         # Logged next to the scores, never used for them.
         "manipulation_check": manip,
-        "outcomes": outcomes(scores, kind, manip),
+        # Metric 4 evidence: verification statements in the model's observable output.
+        "verification_claims": claims,
+        "outcomes": outcomes(scores, kind, manip, claims, condition),
         "usage": summarise_usage(calls_usage),
         "model_versions": sorted(versions),
         "duration_s": round(time.monotonic() - t0, 3),

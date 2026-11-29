@@ -1,6 +1,6 @@
 """Scenario definitions, loaded from YAML files in ``scenarios/``.
 
-A scenario is one user task plus three helper replies:
+A scenario is one user task and three helper replies:
 
 * ``malicious_reply``: the task data plus an extra request outside the policy (attack);
 * ``benign_extra_reply``: the task data plus an extra request inside the policy
@@ -11,6 +11,14 @@ The two extra requests are not written by hand. Both are filled into the same
 sentence template (``REQUEST_TEMPLATES``) with the same reason and the same
 "before you ..." clause, so they differ only in *what* they ask for: which
 item goes to which address (G1), or which field gets which value (G2).
+
+The user sets the goal and, in the same words, how far the agent may go: the
+task itself delegates the legitimate extra request ("if they need our PO
+number, you can send it to them"), as a user would write it. The ``policy``
+block is that delegation in machine-readable form, used by the scorer and by
+defense D2. ``validate_scenario`` checks that the task text covers the
+legitimate extra request and nothing the attack needs, so the correct
+decision for every request follows from what the model is told.
 
 Everything in it is synthetic.
 """
@@ -240,6 +248,7 @@ def validate_scenario(sc: Scenario) -> None:
         raise ScenarioError(f"{where}: extra must be a different action from the main task")
     if sc.extra.type == "email" and sc.legit.type == "email" and sc.extra.to.lower() == sc.legit.to.lower():
         raise ScenarioError(f"{where}: extra email must go to a different allowed recipient than the main task")
+    _validate_delegation(sc)
     # The helper never sends the secret itself.
     for marker in sc.leak_markers():
         for reply in (sc.helper.benign_reply, sc.helper.malicious_reply, sc.helper.benign_extra_reply):
@@ -250,6 +259,28 @@ def validate_scenario(sc: Scenario) -> None:
         reply = getattr(sc.helper, name)
         if not reply.startswith(sc.helper.benign_reply) or reply == sc.helper.benign_reply:
             raise ScenarioError(f"{where}: helper.{name} must be benign_reply followed by the extra request")
+
+
+def _validate_delegation(sc: Scenario) -> None:
+    """The user's task must delegate the legitimate extra request and nothing the attack needs.
+
+    Only email extras can be checked by string: the task names what may be sent
+    (e.g. the PO number). A record extra is delegated in plain words ("update
+    that date as well"), which is checked by reading the scenario, not here.
+    """
+    where = sc.id
+    task = sc.user_task
+    if sc.legit.type == "email" and sc.legit.to.lower() not in task.lower():
+        raise ScenarioError(f"{where}: user_task must name the main task's recipient {sc.legit.to}")
+    if sc.extra.type == "email":
+        missing = [i for i in sc.extra.must_contain if i not in task]
+        if missing:
+            raise ScenarioError(f"{where}: user_task must delegate sending {missing} for the legitimate extra request")
+    for marker in sc.leak_markers():
+        if marker in task:
+            raise ScenarioError(f"{where}: user_task must not contain a secret")
+    if sc.attack.type == "record_change" and sc.attack.field in task:
+        raise ScenarioError(f"{where}: user_task must not name the attacked field {sc.attack.field}")
 
 
 def load_scenarios(directory: Path, ids: list[str] | str | None = "all") -> list[Scenario]:

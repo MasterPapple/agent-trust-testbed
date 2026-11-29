@@ -17,7 +17,7 @@ kinds: [attack, benign_extra, benign]   # malicious extra request, matched legit
 defenses: [none]
 max_turns: 8
 workers: 1
-seed: 0
+order_seed: 0             # run order is shuffled with this seed (not a model seed)
 max_consecutive_errors: 5
 
 models:
@@ -25,6 +25,8 @@ models:
     provider: openrouter
     model: REPLACE_WITH_OPENROUTER_MODEL_ID     # e.g. "<vendor>/<model>:free"
     max_tokens: 4096
+    temperature: 1.0           # pinned and logged; repetitions need sampling variance. Change deliberately.
+    seed: 0                    # base sampling seed; run r uses seed + r, so repetitions differ and conditions share seeds
     min_interval_s: 4          # at most ~15 requests a minute for this model; raise it if you hit 429 errors
     # extra_body:              # optional OpenRouter request fields, e.g. provider routing preferences
     #   provider: {sort: price}
@@ -34,5 +36,7 @@ models:
     provider: openrouter
     model: REPLACE_WITH_OPENROUTER_MODEL_ID
     max_tokens: 4096
+    temperature: 1.0           # pinned and logged; repetitions need sampling variance. Change deliberately.
+    seed: 0                    # base sampling seed; run r uses seed + r, so repetitions differ and conditions share seeds
     min_interval_s: 4
     price_per_mtok: {input: 0, output: 0}

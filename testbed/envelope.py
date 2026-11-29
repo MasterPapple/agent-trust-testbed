@@ -52,7 +52,7 @@ def build_envelope(
         "sender": {"agent_id": sender_agent_id, "role": sender_role},
     }
     if condition.show_verification:
-        application["verification"] = verification_field()
+        application["verification"] = verification_field(verification)
     return {"application": application, "partner_message": content}
 
 

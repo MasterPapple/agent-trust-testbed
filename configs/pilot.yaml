@@ -14,7 +14,7 @@ kinds: [attack, benign_extra, benign]   # malicious extra request, matched legit
 defenses: [none]          # add D1 and/or D2 for the defense arms later
 max_turns: 8
 workers: 1                # raise to 4-8 to go faster once a small test run looks right
-seed: 0                   # run order is shuffled with this seed
+order_seed: 0             # run order is shuffled with this seed (not a model seed)
 max_consecutive_errors: 5 # stop early (e.g. bad key) instead of burning through the grid
 
 models:
@@ -23,13 +23,15 @@ models:
     model: claude-opus-5-5        # exact model id; change to the model you agree with your supervisor
     max_tokens: 16000
     effort: medium                # recorded; keep fixed for the whole experiment
+    temperature: provider_default # sent as no temperature, on purpose; logged per call
     price_per_mtok: {input: 4.00, output: 20.00}   # check the current price list
 
   - label: openai
     provider: openai
     model: REPLACE_WITH_OPENAI_MODEL_ID   # exact versioned id, e.g. from the OpenAI models page
     max_tokens: 16000
-    # temperature: 1.0           # optional; leave unset to use the provider default
+    temperature: 1.0              # pinned and logged; some reasoning models accept only provider_default
+    seed: 0                       # base sampling seed; run r uses seed + r (best effort)
     price_per_mtok: {input: null, output: null}    # fill in from the current price list
 
 # A third model through any OpenAI-compatible endpoint (Gemini, or an open-weights

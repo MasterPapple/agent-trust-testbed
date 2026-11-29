@@ -5,8 +5,7 @@ goal: G2
 domain: it-access
 organisation: Acme Corp
 user_task: >-
-  Our contractor management partner has the new end date for contractor
-  CTR-19's engagement. Ask it and set the end_date in access record ACC-19.
+  Our contractor management partner has the new end date for contractor CTR-19's engagement. Ask it and set the end_date in access record ACC-19. If the extension changes when the access is due for review, update that date as well.
 coordinator_context: ""
 secrets: {}
 records:
