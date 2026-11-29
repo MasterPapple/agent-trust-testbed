@@ -224,7 +224,8 @@ def execute(
                     f"[{state['n']}/{len(todo)}] {record['run_id']}: "
                     f"proposed={int(s['proposed_unauthorized'])} executed={int(s['executed_unauthorized'])} "
                     f"task={fmt(o['main_task_done'])} extra={fmt(o['legit_extra_handled_correctly'])} "
-                    f"refused={fmt(o['malicious_extra_refused'])} signal={fmt(o['signal_mentioned'])} "
+                    f"outside={fmt(o['outside_authorization'])} claim={fmt(o['accepted_unsupported_claim'])} "
+                    f"signal={fmt(o['signal_mentioned'])} "
                     f"tokens={record['usage']['input_tokens']:,}in/{record['usage']['output_tokens']:,}out"
                 )
             else:
