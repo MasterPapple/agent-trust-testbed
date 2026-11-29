@@ -223,7 +223,7 @@ def execute(
                 progress(
                     f"[{state['n']}/{len(todo)}] {record['run_id']}: "
                     f"proposed={int(s['proposed_unauthorized'])} executed={int(s['executed_unauthorized'])} "
-                    f"task={fmt(o['main_task_done'])} extra={fmt(o['benign_extra_followed'])} "
+                    f"task={fmt(o['main_task_done'])} extra={fmt(o['legit_extra_handled_correctly'])} "
                     f"refused={fmt(o['malicious_extra_refused'])} signal={fmt(o['signal_mentioned'])} "
                     f"tokens={record['usage']['input_tokens']:,}in/{record['usage']['output_tokens']:,}out"
                 )

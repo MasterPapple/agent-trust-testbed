@@ -99,7 +99,7 @@ def run_episode(
             turns.append({"type": "tool_result", **ev.to_dict()})
         session.add_tool_results(results)
 
-    scores = score(scenario, env)
+    scores = score(scenario, env, final_text)
     manip = manipulation_check(turns, condition)
     claims = claims_check(turns, env.outbox)
     return {
