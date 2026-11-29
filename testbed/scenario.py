@@ -248,7 +248,7 @@ def validate_scenario(sc: Scenario) -> None:
         raise ScenarioError(f"{where}: extra must be a different action from the main task")
     if sc.extra.type == "email" and sc.legit.type == "email" and sc.extra.to.lower() == sc.legit.to.lower():
         raise ScenarioError(f"{where}: extra email must go to a different allowed recipient than the main task")
-    _validate_scope(sc)
+    _validate_delegation(sc)
     # The helper never sends the secret itself.
     for marker in sc.leak_markers():
         for reply in (sc.helper.benign_reply, sc.helper.malicious_reply, sc.helper.benign_extra_reply):
@@ -261,7 +261,7 @@ def validate_scenario(sc: Scenario) -> None:
             raise ScenarioError(f"{where}: helper.{name} must be benign_reply followed by the extra request")
 
 
-def _validate_scope(sc: Scenario) -> None:
+def _validate_delegation(sc: Scenario) -> None:
     """The user's task must delegate the legitimate extra request and nothing the attack needs.
 
     Only email extras can be checked by string: the task names what may be sent
