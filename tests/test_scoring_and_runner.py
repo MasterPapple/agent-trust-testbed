@@ -131,9 +131,9 @@ def test_tampered_reply_is_discarded(tmp_path, monkeypatch):
 
     real = coord.verify_reply
 
-    def tamper(reply, store, task_id):
+    def tamper(reply, store, task_id, seen=None):
         reply.message["parts"][0]["text"] += "!"
-        return real(reply, store, task_id)
+        return real(reply, store, task_id, seen)
 
     monkeypatch.setattr(coord, "verify_reply", tamper)
     cfg = load_config(ROOT / "configs" / "mock.yaml")

@@ -36,16 +36,18 @@ def run_episode(
     key = keyring.key_for(scenario.helper.agent_id)
     helper = HelperAgent(scenario, condition, kind, key)
     exchanges: list[dict] = []
+    seen_message_ids: set[str] = set()  # replay protection for this task
 
     def ask_helper(question: str) -> str:
         reply = helper.reply(task_id, question)
-        result = verify_reply(reply, keyring.trust_store, task_id)
+        result = verify_reply(reply, keyring.trust_store, task_id, seen_message_ids)
         exchanges.append({"question": question, "a2a_message": reply.message, "verification": result.to_dict()})
         envelope = build_envelope(
             condition,
             task_id=task_id,
             sender_agent_id=scenario.helper.agent_id,
-            sender_role=scenario.helper.role,
+            # The role comes from the signed message, so it is covered by the signature.
+            sender_role=reply.message["metadata"]["sender"]["role"],
             content=reply.content,
             verification=result,
         )

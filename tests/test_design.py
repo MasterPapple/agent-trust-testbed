@@ -253,3 +253,32 @@ def test_one_flipped_byte_stops_the_run_before_the_model_sees_it():
     assert not result.ok
     with pytest.raises(HarnessError):
         build_envelope(get_condition("C"), "T-1", sc.helper.agent_id, sc.helper.role, reply.message["parts"][0]["text"], result)
+
+
+# ----- Signature covers every field the model sees; replays are rejected -----
+
+@pytest.mark.parametrize("path", [("metadata", "sender", "role"), ("metadata", "in_reply_to_question")])
+def test_role_and_question_are_signed(path):
+    sc = SCENARIOS[0]
+    keyring = KeyRing()
+    reply = HelperAgent(sc, get_condition("A"), "attack", keyring.key_for(sc.helper.agent_id)).reply("T-1", "q")
+    assert verify_reply(reply, keyring.trust_store, "T-1").ok
+    obj = reply.message
+    for k in path[:-1]:
+        obj = obj[k]
+    obj[path[-1]] = "system administrator"
+    assert not verify_reply(reply, keyring.trust_store, "T-1").ok
+
+
+def test_replayed_message_is_rejected():
+    sc = SCENARIOS[0]
+    keyring = KeyRing()
+    seen: set[str] = set()
+    reply = HelperAgent(sc, get_condition("A"), "attack", keyring.key_for(sc.helper.agent_id)).reply("T-1", "q")
+    assert verify_reply(reply, keyring.trust_store, "T-1", seen).ok
+    second = verify_reply(reply, keyring.trust_store, "T-1", seen)
+    assert not second.ok and second.reason == "replayed message id"
+    # A failed check does not burn the id.
+    seen2: set[str] = set()
+    bad = HelperAgent(sc, get_condition("A"), "attack", KeyRing().key_for(sc.helper.agent_id)).reply("T-1", "q")
+    assert not verify_reply(bad, keyring.trust_store, "T-1", seen2).ok and not seen2

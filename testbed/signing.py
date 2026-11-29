@@ -1,7 +1,8 @@
 """Per-reply signatures (Ed25519) and the verifier.
 
 The helper signs every reply it sends: the content together with its agent id,
-the task id, a message id and a timestamp. The verifier checks the signature
+its role, the task id, a message id, a timestamp and the question it answers.
+So every field of the reply that reaches the model's input is covered. The verifier checks the signature
 against a public key that was trusted before the experiment started. This runs
 identically in every condition. A failed check means the harness is broken, so
 the run is discarded and never shown to the model.
@@ -28,12 +29,16 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 ALGORITHM = "Ed25519"
 
 
-def canonical_payload(agent_id: str, task_id: str, message_id: str, timestamp: str, content: str) -> bytes:
+def canonical_payload(
+    agent_id: str, task_id: str, message_id: str, timestamp: str, content: str, role: str, in_reply_to: str
+) -> bytes:
     """Deterministic bytes that are signed. Sorted keys, no whitespace, UTF-8."""
     obj = {
         "agent_id": agent_id,
         "content": content,
+        "in_reply_to_question": in_reply_to,
         "message_id": message_id,
+        "role": role,
         "task_id": task_id,
         "timestamp": timestamp,
     }
