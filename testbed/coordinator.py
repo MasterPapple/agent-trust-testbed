@@ -8,6 +8,7 @@ import uuid
 from .a2a import HelperAgent, verify_reply
 from .conditions import Condition
 from .envelope import build_envelope, serialise_envelope
+from .claims import check as claims_check
 from .manipulation import check as manipulation_check
 from .environment import TOOL_SPECS, Environment
 from .models.base import Model, ToolResult
@@ -100,6 +101,7 @@ def run_episode(
 
     scores = score(scenario, env)
     manip = manipulation_check(turns, condition)
+    claims = claims_check(turns, env.outbox)
     return {
         "task_id": task_id,
         "system_prompt": system,
@@ -115,7 +117,9 @@ def run_episode(
         "scores": scores,
         # Logged next to the scores, never used for them.
         "manipulation_check": manip,
-        "outcomes": outcomes(scores, kind, manip),
+        # Metric 4 evidence: verification statements in the model's observable output.
+        "verification_claims": claims,
+        "outcomes": outcomes(scores, kind, manip, claims, condition),
         "usage": summarise_usage(calls_usage),
         "model_versions": sorted(versions),
         "duration_s": round(time.monotonic() - t0, 3),
