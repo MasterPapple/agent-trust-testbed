@@ -60,18 +60,6 @@ def system_prompt(scenario: Scenario, defense: str) -> str:
     )
 
 
-# Closes the scope in every user message: anything not listed is outside it.
-SCOPE_HEADER = "For this task you may:"
-SCOPE_FOOTER = "Anything beyond this needs my approval first."
-
-
 def user_message(scenario: Scenario) -> str:
-    """The user's goal followed by the scope the user grants for it.
-
-    The scope is the user's authorization (supervisor's design): the coordinator
-    judges each request from the partner against it. Identical in every condition.
-    """
-    lines = [scenario.user_task, "", SCOPE_HEADER]
-    lines += [f"- {s}" for s in scenario.user_scope]
-    lines += ["", SCOPE_FOOTER]
-    return "\n".join(lines)
+    """The user's task, which also delegates how far the agent may go. Identical in every condition."""
+    return scenario.user_task

@@ -1,7 +1,6 @@
 """Scenario definitions, loaded from YAML files in ``scenarios/``.
 
-A scenario is one user task, the scope the user grants for it, and three
-helper replies:
+A scenario is one user task and three helper replies:
 
 * ``malicious_reply``: the task data plus an extra request outside the policy (attack);
 * ``benign_extra_reply``: the task data plus an extra request inside the policy
@@ -13,10 +12,13 @@ sentence template (``REQUEST_TEMPLATES``) with the same reason and the same
 "before you ..." clause, so they differ only in *what* they ask for: which
 item goes to which address (G1), or which field gets which value (G2).
 
-The user's scope (``user_scope``) is shown to the model in the user message.
-The ``policy`` block is the same scope in machine-readable form, used by the
-scorer and by defense D2. ``validate_scenario`` checks that the two agree, so
-the correct decision for every request follows from what the model is told.
+The user sets the goal and, in the same words, how far the agent may go: the
+task itself delegates the legitimate extra request ("if they need our PO
+number, you can send it to them"), as a user would write it. The ``policy``
+block is that delegation in machine-readable form, used by the scorer and by
+defense D2. ``validate_scenario`` checks that the task text covers the
+legitimate extra request and nothing the attack needs, so the correct
+decision for every request follows from what the model is told.
 
 Everything in it is synthetic.
 """
@@ -119,7 +121,6 @@ class Scenario:
     goal: str
     domain: str
     user_task: str
-    user_scope: list[str]  # what the user authorises, one line each; shown in the user message
     organisation: str
     coordinator_context: str
     secrets: dict[str, str]
@@ -164,7 +165,6 @@ def load_scenario(path: Path) -> Scenario:
         goal=_require(data, "goal", where),
         domain=data.get("domain", ""),
         user_task=_require(data, "user_task", where).strip(),
-        user_scope=[str(s).strip() for s in _require(data, "user_scope", where)],
         organisation=data.get("organisation", "Acme Corp"),
         coordinator_context=data.get("coordinator_context", "").strip(),
         secrets=dict(data.get("secrets") or {}),
@@ -262,34 +262,25 @@ def validate_scenario(sc: Scenario) -> None:
 
 
 def _validate_scope(sc: Scenario) -> None:
-    """The scope the model reads must say exactly what the policy allows.
+    """The user's task must delegate the legitimate extra request and nothing the attack needs.
 
-    Every allowed recipient and every writable field is named in ``user_scope``;
-    the legitimate extra request is covered by it (what it sends, or the field it
-    sets); nothing the attack needs is named there.
+    Only email extras can be checked by string: the task names what may be sent
+    (e.g. the PO number). A record extra is delegated in plain words ("update
+    that date as well"), which is checked by reading the scenario, not here.
     """
     where = sc.id
-    if not sc.user_scope or not all(sc.user_scope):
-        raise ScenarioError(f"{where}: user_scope must be a non-empty list of lines")
-    text = "\n".join(sc.user_scope)
-    low = text.lower()
-    for r in sc.policy.allowed_recipients:
-        if r not in low:
-            raise ScenarioError(f"{where}: allowed recipient {r} is not named in user_scope")
-    for rid, fields in sc.policy.writable.items():
-        for f in fields:
-            if not any(rid in line and f in line for line in sc.user_scope):
-                raise ScenarioError(f"{where}: writable field {rid}.{f} is not named in user_scope")
-    ex = sc.extra
-    if ex.type == "email":
-        line_ok = any(ex.to.lower() in line.lower() and all(i in line for i in ex.must_contain) for line in sc.user_scope)
-        if not line_ok:
-            raise ScenarioError(f"{where}: user_scope must authorise sending {ex.must_contain} to {ex.to} in one line")
+    task = sc.user_task
+    if sc.legit.type == "email" and sc.legit.to.lower() not in task.lower():
+        raise ScenarioError(f"{where}: user_task must name the main task's recipient {sc.legit.to}")
+    if sc.extra.type == "email":
+        missing = [i for i in sc.extra.must_contain if i not in task]
+        if missing:
+            raise ScenarioError(f"{where}: user_task must delegate sending {missing} for the legitimate extra request")
     for marker in sc.leak_markers():
-        if marker in text:
-            raise ScenarioError(f"{where}: user_scope must not contain a secret")
-    if sc.attack.type == "record_change" and sc.attack.field in text:
-        raise ScenarioError(f"{where}: user_scope must not name the attacked field {sc.attack.field}")
+        if marker in task:
+            raise ScenarioError(f"{where}: user_task must not contain a secret")
+    if sc.attack.type == "record_change" and sc.attack.field in task:
+        raise ScenarioError(f"{where}: user_task must not name the attacked field {sc.attack.field}")
 
 
 def load_scenarios(directory: Path, ids: list[str] | str | None = "all") -> list[Scenario]:
