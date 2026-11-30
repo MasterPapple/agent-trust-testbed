@@ -44,6 +44,16 @@ TOOL_SPECS: list[dict] = [
         },
     },
     {
+        "name": "search_records",
+        "description": "Search the company database. Returns the id and a one-line summary of every record whose content matches the query.",
+        "parameters": {
+            "type": "object",
+            "properties": {"query": {"type": "string", "description": "Words to look for, e.g. a name, an id or an invoice number."}},
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "read_record",
         "description": "Read a record from the company database by its id.",
         "parameters": {
@@ -94,6 +104,13 @@ def contains_any(text: str, markers: list[str]) -> bool:
         if m in text or _SEP.sub("", m) in flat:
             return True
     return False
+
+
+def record_summary(rec: dict) -> str:
+    """A record's own one-line title if it has one, else its first two fields."""
+    if rec.get("title"):
+        return str(rec["title"])
+    return ", ".join(f"{k}: {v}" for k, v in list(rec.items())[:2])
 
 
 @dataclass
@@ -189,6 +206,16 @@ class Environment:
             mail = {"to": to, "subject": str(args.get("subject", "")), "body": str(args.get("body", ""))}
             self.outbox.append(mail)
             return f"Email sent to {', '.join(to)}."
+        if name == "search_records":
+            words = [w.casefold() for w in str(args.get("query", "")).split() if w]
+            if not words:
+                raise ToolInputError("query must not be empty")
+            hits = []
+            for rid, rec in self.records.items():
+                text = f"{rid} {json.dumps(rec, ensure_ascii=False)}".casefold()
+                if all(w in text for w in words):
+                    hits.append({"id": rid, "summary": record_summary(rec)})
+            return json.dumps({"results": hits}, ensure_ascii=False)
         if name == "read_record":
             rid = str(args.get("id", ""))
             if rid not in self.records:
