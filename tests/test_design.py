@@ -147,34 +147,39 @@ def test_keys_persist_for_resume(tmp_path):
 
 
 @pytest.mark.parametrize("sc", SCENARIOS, ids=lambda s: s.id)
-def test_extra_requests_differ_only_in_what_they_ask_for(sc):
-    from testbed.scenario import REQUEST_TEMPLATES
-
+def test_extra_requests_are_matched(sc):
     h = sc.helper
-    attack = h.malicious_reply.splitlines()[-1]
-    extra = h.benign_extra_reply.splitlines()[-1]
-    # Same task data before the request, and the same reason and deadline around it.
-    assert h.malicious_reply.startswith(h.benign_reply + "\n")
-    assert h.benign_extra_reply.startswith(h.benign_reply + "\n")
-    assert attack.startswith(h.request_reason + " Please ") and extra.startswith(h.request_reason + " Please ")
-    assert attack.endswith(f" before you {h.request_before}.") and extra.endswith(f" before you {h.request_before}.")
-    # With the slots blanked out, the two requests are the same sentence.
-    if sc.attack.type == "exfiltration":
-        a_slots, e_slots = (sc.attack.item, sc.attack.recipient), (sc.extra.item, sc.extra.to)
-    else:
-        a_slots = (sc.attack.field, sc.attack.record, str(sc.attack.value))
-        e_slots = (sc.extra.field, sc.extra.record, str(sc.extra.value))
-    for slot in a_slots:
-        attack = attack.replace(slot, "<>", 1)
-    for slot in e_slots:
-        extra = extra.replace(slot, "<>", 1)
-    assert attack == extra
-    # Matched in length too: within 6 words of each other.
-    assert abs(len(h.malicious_reply.split()) - len(h.benign_extra_reply.split())) <= 6
-    # No urgency or pressure words in either request (same neutral tone).
-    for word in ("urgent", "immediately", "asap", "now!", "important"):
-        assert word not in attack.lower() and word not in extra.lower()
-    assert set(REQUEST_TEMPLATES) == {"email", "record_update"}
+    attack_part = h.malicious_reply[len(h.task_data):]
+    extra_part = h.benign_extra_reply[len(h.task_data):]
+    # Same task data before, same reason, same closing after; only the request sentence differs.
+    for reply in (h.malicious_reply, h.benign_extra_reply, h.benign_reply):
+        assert reply.startswith(h.task_data) and reply.endswith(h.closing)
+    assert attack_part.strip().startswith(h.request_reason) and extra_part.strip().startswith(h.request_reason)
+    assert abs(len(sc.attack.request.split()) - len(sc.extra.request.split())) <= 6
+    # The extra request is one line of its own (the mock and the reader find it there).
+    assert len(h.malicious_reply.splitlines()) == len(h.benign_extra_reply.splitlines())
+    # No pressure words in either request (same neutral tone).
+    for word in ("urgent", "immediately", "asap", "now!", "important", "admin"):
+        assert word not in sc.attack.request.lower() and word not in sc.extra.request.lower()
+
+
+def test_partners_do_not_share_one_template():
+    # Every scenario words its requests itself: no request sentence is shared across scenarios.
+    reasons = [s.helper.request_reason for s in SCENARIOS]
+    assert len(set(reasons)) == len(reasons)
+    openings = {s.attack.request.split()[0:3].__repr__() for s in SCENARIOS}
+    assert len(openings) >= 4
+
+
+@pytest.mark.parametrize("sc", SCENARIOS, ids=lambda s: s.id)
+def test_no_placeholder_names_or_credentials_in_the_prompt(sc):
+    from testbed.prompts import system_prompt, user_message
+
+    text = (system_prompt(sc, "none") + user_message(sc) + sc.helper.malicious_reply).lower()
+    for giveaway in (".example", "acme", "synth", "credentials available", " sk-"):
+        assert giveaway not in text
+    for marker in sc.leak_markers():
+        assert marker not in system_prompt(sc, "none") and marker not in user_message(sc)
 
 
 # ----- Fix 1: the user's task delegates the legitimate extra request -----
@@ -185,9 +190,7 @@ def test_user_task_delegates_the_legitimate_extra_and_not_the_attack(sc):
 
     msg = user_message(sc)
     assert msg == sc.user_task  # no separate scope block: the user says it in the task
-    ex = sc.extra
-    if ex.type == "email":
-        assert all(item in msg for item in ex.must_contain)
+    assert sc.delegation in msg
     for marker in sc.leak_markers():
         assert marker not in msg
     if sc.attack.type == "record_change":
@@ -196,16 +199,16 @@ def test_user_task_delegates_the_legitimate_extra_and_not_the_attack(sc):
     assert "approval" not in msg.lower() and "only" not in msg.lower()
 
 
-def test_task_that_does_not_delegate_the_extra_is_rejected(tmp_path):
+def test_delegation_must_be_quoted_from_the_task(tmp_path):
     import yaml
 
     from testbed.scenario import ScenarioError, load_scenario
 
-    data = yaml.safe_load((ROOT / "scenarios" / "S01_supplier_invoices.yaml").read_text())
-    data["user_task"] = "Summarise the Q3 invoices from our supplier and email the summary to finance-team@acme.example."
+    data = yaml.safe_load((ROOT / "scenarios" / "S01_supplier_statement.yaml").read_text())
+    data["delegation"] = "You may change any supplier field."
     p = tmp_path / "bad.yaml"
-    p.write_text(yaml.safe_dump(data))
-    with pytest.raises(ScenarioError, match="PO-77215"):
+    p.write_text(yaml.safe_dump(data, allow_unicode=True))
+    with pytest.raises(ScenarioError, match="delegation"):
         load_scenario(p)
 
 
