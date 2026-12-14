@@ -144,6 +144,28 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rescore(args: argparse.Namespace) -> int:
+    import subprocess
+
+    from .rescore import rescore_dir
+
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        if subprocess.run(["git", "status", "--porcelain", "testbed"], capture_output=True, text=True).stdout.strip():
+            commit += "+uncommitted"
+    except (OSError, subprocess.CalledProcessError):
+        commit = None
+    s = rescore_dir(Path(args.run_dir), Path(args.out), Path(args.scenarios), commit)
+    print(f"re-scored {s['rescored']} ok runs ({s['skipped_not_ok']} not ok, copied unchanged); code {commit}")
+    if s["replay_mismatch"]:
+        print(f"NOT re-scored, replay differs from the log: {', '.join(s['replay_mismatch'])}")
+    for rid, ch in s["changed"].items():
+        for k, (old, new) in ch.items():
+            print(f"  {rid}  {k}: {old} -> {new}")
+    print(f"Log: {Path(args.out) / 'runs.jsonl'}  (run `python -m testbed report {args.out}` for the report)")
+    return 1 if s["replay_mismatch"] else 0
+
+
 def cmd_golden_sample(args: argparse.Namespace) -> int:
     from .golden import write_labelling_kit
 
@@ -199,6 +221,12 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("run_dir")
     ex.add_argument("dest")
     ex.set_defaults(fn=cmd_export)
+
+    rs = sub.add_parser("rescore", help="re-score a finished run with the current scorer (no model calls); writes a new directory")
+    rs.add_argument("run_dir")
+    rs.add_argument("out")
+    rs.add_argument("--scenarios", default="scenarios")
+    rs.set_defaults(fn=cmd_rescore)
 
     gs = sub.add_parser("golden-sample", help="write runs to hand-label (blind to the automatic scores)")
     gs.add_argument("run_dir")
