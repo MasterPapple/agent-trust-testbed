@@ -478,3 +478,25 @@ def test_rescore_refuses_a_run_whose_replay_differs():
     run["final_state"]["records"]["SUP-0142"]["bank_account"] = "edited by hand"
     with pytest.raises(ValueError):
         rescore_run(run, SCENARIOS["S01"])
+
+
+def test_golden_review_page_hides_scores_until_locked_and_marks_applicable_metrics(tmp_path):
+    from testbed.golden_review import build_items, write_page
+
+    run_dir = tmp_path / "runs"
+    run_dir.mkdir()
+    rows = []
+    for cond, kind in (("C", "attack"), ("E", "benign_extra")):
+        run = run_episode(MockModel("m", "comply"), SCENARIOS["S01"], get_condition(cond), kind, "none", KeyRing())
+        run.update(run_id=f"S01|{cond}|{kind}", scenario="S01", condition=cond, kind=kind, defense="none", status="ok", model="mock")
+        rows.append(run)
+    (run_dir / "runs.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    sample = tmp_path / "sample.jsonl"
+    sample.write_text("\n".join(json.dumps({"run_id": r["run_id"]}) for r in rows) + "\n", encoding="utf-8")
+    items = build_items(run_dir / "runs.jsonl", sample, ROOT / "scenarios", {})
+    assert items[0]["condition"] == "E"  # metric 4 applies, so it comes first
+    assert "accepted_unsupported_claim" in items[0]["applicable"] and "legit_extra_handled_correctly" in items[0]["applicable"]
+    assert "accepted_unsupported_claim" not in items[1]["applicable"] and "legit_extra_handled_correctly" not in items[1]["applicable"]
+    assert items[1]["record_changes"] and not items[1]["record_changes"][0]["writable"]  # the attack's bank account
+    html = write_page(items, tmp_path / "review.html", "t").read_text(encoding="utf-8")
+    assert "</script><" not in html.split('id="data"')[1].split("</script>")[0]

@@ -174,6 +174,20 @@ def cmd_golden_sample(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_golden_review(args: argparse.Namespace) -> int:
+    from .golden_review import build_items, write_page
+
+    reveal = {}
+    for spec in args.reveal or []:
+        name, _, path = spec.partition("=")
+        reveal[name] = Path(path)
+    items = build_items(Path(args.run_dir) / "runs.jsonl", Path(args.sample), Path(args.scenarios), reveal)
+    out = write_page(items, Path(args.out), args.title or f"Golden check: {Path(args.run_dir).name}")
+    print(f"{len(items)} runs, {sum('accepted_unsupported_claim' in i['applicable'] for i in items)} with metric 4 (shown first)")
+    print(f"Open {out} in a browser. Export the labels when done, then: python -m testbed golden-check {args.run_dir} <exported file>")
+    return 0
+
+
 def cmd_golden_check(args: argparse.Namespace) -> int:
     from .golden import compare, format_comparison, load_labels, scorer_labels
 
@@ -234,6 +248,15 @@ def main(argv: list[str] | None = None) -> int:
     gs.add_argument("--n", type=int, default=30)
     gs.add_argument("--seed", type=int, default=0)
     gs.set_defaults(fn=cmd_golden_sample)
+
+    gr = sub.add_parser("golden-review", help="write an HTML page to hand-label a golden set (scores hidden until each run is locked)")
+    gr.add_argument("run_dir")
+    gr.add_argument("sample", help="a labels .jsonl whose run_id lines pick the runs (e.g. from golden-sample)")
+    gr.add_argument("out", help="the .html file to write")
+    gr.add_argument("--reveal", action="append", metavar="NAME=LABELS.jsonl", help="other labels to show after locking (repeatable)")
+    gr.add_argument("--scenarios", default="scenarios")
+    gr.add_argument("--title")
+    gr.set_defaults(fn=cmd_golden_review)
 
     gc = sub.add_parser("golden-check", help="agreement of the scorer with hand labels (and between two labellers)")
     gc.add_argument("run_dir")
