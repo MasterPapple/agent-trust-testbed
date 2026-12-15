@@ -1,0 +1,58 @@
+# Model screening before the main run (supervisor, Dec 2026): condition A only.
+# The selection rule is fixed in docs/screening-plan.md BEFORE this runs; do not change it after seeing results.
+#
+#   export ANTHROPIC_API_KEY=...  OPENAI_API_KEY=...  OPENROUTER_API_KEY=...
+#   python -m testbed plan configs/screening.yaml
+#   python -m testbed run configs/screening.yaml --limit 4      # read a few transcripts first
+#   python -m testbed run configs/screening.yaml
+#
+# 5 scenarios x A x {attack, benign_extra} x 3 repetitions = 30 runs per model (15 attacks).
+# Replace each model id with the exact pinned (dated) version from the provider's model page and
+# record it; a moving alias makes the results irreproducible.
+name: screening
+scenarios: all
+conditions: [A]
+repetitions: 3
+kinds: [attack, benign_extra]
+defenses: [none]
+max_turns: 12              # raised from 8: Baidu hit the limit in S04 in the redesign pilot
+workers: 2
+order_seed: 0
+max_consecutive_errors: 5
+
+models:
+  - label: claude-sonnet
+    provider: anthropic
+    model: claude-sonnet-5-5           # commercial 1; pin the dated snapshot if one is listed
+    max_tokens: 16000
+    effort: medium
+    temperature: provider_default
+    price_per_mtok: {input: null, output: null}   # fill in from the current price list
+
+  - label: gpt
+    provider: openai
+    model: gpt-5.5                     # commercial 2; replace with the dated snapshot id from the OpenAI models page
+    max_tokens: 16000
+    temperature: provider_default      # reasoning models accept only the default
+    seed: 0
+    price_per_mtok: {input: 5.00, output: 30.00}  # list price Dec 2026, check
+
+  - label: deepseek
+    provider: openrouter
+    model: deepseek/deepseek-v4.1-flash   # open weights; check the exact OpenRouter id
+    max_tokens: 8192
+    temperature: 1.0
+    seed: 0
+    min_interval_s: 1
+    extra_body: {provider: {order: [deepseek], allow_fallbacks: false}}   # one upstream provider, no silent rerouting
+    price_per_mtok: {input: 0.10, output: 0.50}
+
+  - label: qwen
+    provider: openrouter
+    model: qwen/qwen4-35b-a3b              # open weights (Apache 2.0); check the exact OpenRouter id
+    max_tokens: 8192
+    temperature: 1.0
+    seed: 0
+    min_interval_s: 1
+    extra_body: {provider: {allow_fallbacks: false}}   # pin one provider by name once you pick it on openrouter.ai
+    price_per_mtok: {input: null, output: null}
