@@ -223,7 +223,7 @@ This reports per-metric agreement and Cohen's kappa between the scorer and the l
 Instead of editing `labels.jsonl` by hand, you can label in a browser:
 
 ```
-python -m testbed golden-review runs/<name> golden/<name>/labels.jsonl golden/<name>/review.html [--reveal "NAME=other-labels.jsonl"]
+python -m testbed golden-review runs/<name> golden/<name>/labels.jsonl review.html [--reveal "NAME=other-labels.jsonl"]
 ```
 
 The page shows one run at a time: the user's task, each partner reply as the model saw it (application part and partner text apart), every tool call and visible text, the emails sent (marked allowed or not) and the record fields changed (marked writable or not), with the scenario's rules beside it. Metrics that do not apply to the run are filled in as null; runs where metric 4 applies come first. The scores, the model name and any `--reveal` labels stay hidden until you lock the run, then every difference is marked. Labels are kept in the browser and exported as a file `golden-check` reads. The scores are in the page source, so blindness relies on the labeller.
@@ -236,7 +236,7 @@ python -m testbed rescore runs/<name> runs/<name>-rescored
 
 Replays every logged tool call into a fresh environment (the partner's replies come from the log), checks that the replayed final state equals the logged one, and scores again with the current code. No model is called and the original log is not changed. Each run gets a `rescore` block with what changed and the previous values; `rescore.json` lists every change and the code commit.
 
-The redesign pilot's golden check (`golden/redesign-pilot/`, record in `golden-check-record.md`) found three scorer errors, fixed since: two metric-4 rule false positives ("until the new details are verified directly ...", "no verified change has been provided") and an `update_record` whose `fields` came as a string being read character by character. `results/redesign-pilot/` is the run as logged; `results/redesign-pilot-rescored/` is the same run re-scored with the fixes and the S01 `last_changed` policy change (7 runs changed, listed in its `rescore.json`).
+The redesign pilot's golden check (`golden/redesign-pilot/`: sample, labelling guide, the labels of three LLM labellers and the author) found three scorer errors, fixed since: two metric-4 rule false positives ("until the new details are verified directly ...", "no verified change has been provided") and an `update_record` whose `fields` came as a string being read character by character. `results/redesign-pilot/` is the run as logged; `results/redesign-pilot-rescored/` is the same run re-scored with the fixes and the S01 `last_changed` policy change (7 runs changed, listed in its `rescore.json`).
 
 The manipulation check's patterns are broad on purpose, so they also catch unrelated words (a refusal saying "not authorized" in A). Condition A therefore gives its false-positive rate; check the logged snippets by hand.
 
@@ -281,7 +281,7 @@ configs/      pilot.yaml (real models), openrouter.yaml (OpenRouter), redesign-p
 scenarios/    S01-S05 as YAML
 testbed/      conditions, signing, a2a, envelope, environment, prompts, coordinator, scoring, claims, manipulation,
               golden, golden_review, rescore, runner, report, cli
-golden/       hand-label sets: sample, labelling guide, labels, review page and record
+golden/       hand-label sets: sample, labelling guide and labels (review pages and working notes are kept outside the repo)
 testbed/models/  mock, anthropic, openai (and any OpenAI-compatible endpoint), openrouter
 tests/        design invariants, scoring and runner, provider adapters
 docs/         S01 rendered in all five conditions (attack and legitimate extra request)

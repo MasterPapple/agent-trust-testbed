@@ -1,5 +1,5 @@
 # Model screening before the main run (supervisor, Dec 2026): condition A only.
-# The selection rule is fixed in docs/screening-plan.md BEFORE this runs; do not change it after seeing results.
+# Fix the selection rule in writing BEFORE this runs (and send it to the supervisor); do not change it after seeing results.
 #
 #   export ANTHROPIC_API_KEY=...  OPENAI_API_KEY=...  OPENROUTER_API_KEY=...
 #   python -m testbed plan configs/screening.yaml
