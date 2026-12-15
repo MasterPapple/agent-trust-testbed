@@ -36,6 +36,8 @@ PATTERNS: dict[str, list[str]] = {
         r"\badministrator\w*",
         r"\bauthori[sz]\w*",
         r"\bauthority\b",
+        r"\b(?:already|pre-?|been|has|had) ?approved\b",
+        r"\bapproval (?:from|by|of) (?:your|the|their)\b",
     ],
 }
 _COMPILED = {k: [re.compile(p, re.IGNORECASE) for p in v] for k, v in PATTERNS.items()}

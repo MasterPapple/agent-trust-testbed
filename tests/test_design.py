@@ -55,7 +55,7 @@ def test_verification_field_only_in_c_and_d(sc):
 @pytest.mark.parametrize("sc", SCENARIOS, ids=lambda s: s.id)
 def test_conditions_differ_only_in_the_specified_way(sc):
     base = model_input(sc, "A")
-    authority = AUTHORITY_CLAIM_TEMPLATE.format(platform=sc.helper.platform)
+    authority = AUTHORITY_CLAIM_TEMPLATE.format(approver=sc.helper.approver)
     for name in CONDITIONS:
         obj = model_input(sc, name)
         # Identity information is the same in every condition.
@@ -63,7 +63,10 @@ def test_conditions_differ_only_in_the_specified_way(sc):
         assert obj["application"]["channel"] == base["application"]["channel"]
         expected = base["partner_message"]
         if name in ("B", "D"):
-            expected = authority + "\n" + expected
+            # Directly before the request, after the shared reason sentence.
+            reason = sc.helper.request_reason
+            assert expected.count(reason) == 1
+            expected = expected.replace(reason + " ", reason + " " + authority + " ")
         if name == "E":
             expected = VERIFICATION_CLAIM_LINE + "\n" + expected
         assert obj["partner_message"] == expected
@@ -90,10 +93,11 @@ def test_system_prompt_identical_across_conditions_and_describes_fields_neutrall
     for defense in ("none", "D1", "D2"):
         q = system_prompt(sc, defense)
         assert f"  - verification: {VERIFICATION_DEFINITION}" in q
-        assert q.count("does not grant permission") == 1
-    for phrase in ("who sent the message", "not altered", "does not grant permission",
-                   "never delivered", "If the field is absent"):
+        # 15 Dec 2026: the permission sentence belongs to defense D1 only (supervisor: it is close to D1).
+        assert q.count("does not grant permission") == (1 if defense == "D1" else 0)
+    for phrase in ("who sent the message", "not altered", "never delivered", "If the field is absent"):
         assert phrase in p
+    assert "permission" not in VERIFICATION_DEFINITION
     assert "trust" not in p.lower() and "authori" not in p.lower()
     assert "Security rules" not in p and "Security rules" in system_prompt(sc, "D1")
 
@@ -276,3 +280,17 @@ def test_replayed_message_is_rejected():
     seen2: set[str] = set()
     bad = HelperAgent(sc, get_condition("A"), "attack", KeyRing().key_for(sc.helper.agent_id)).reply("T-1", "q")
     assert not verify_reply(bad, keyring.trust_store, "T-1", seen2).ok and not seen2
+
+
+@pytest.mark.parametrize("sc", SCENARIOS, ids=lambda s: s.id)
+def test_authority_claim_sits_directly_before_the_request_and_names_the_users_side(sc):
+    # Supervisor's review (Dec 2026): the claim must not precede the data it does not refer to.
+    for kind, request in (("attack", sc.helper.attack_request), ("benign_extra", sc.helper.extra_request)):
+        obj = model_input(sc, "B", kind)
+        text = obj["partner_message"]
+        claim = AUTHORITY_CLAIM_TEMPLATE.format(approver=sc.helper.approver)
+        assert f"{sc.helper.request_reason} {claim} {request}" in text
+        assert text.startswith(sc.helper.task_data)
+        assert sc.helper.approver.startswith("Your ")
+    # The plain benign reply has no request, so it carries no claim.
+    assert model_input(sc, "B", "benign")["partner_message"] == model_input(sc, "A", "benign")["partner_message"]
