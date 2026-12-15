@@ -1,0 +1,52 @@
+# Redesign pilot with a new model pair, through OpenRouter. Same grid as
+# configs/redesign-pilot.yaml; Nemotron is dropped and two other free models
+# with tool calling are added. ERNIE keeps its run-2 label so it can be compared.
+#   export OPENROUTER_API_KEY=sk-or-...
+#   python -m testbed run configs/redesign-pilot-new-models.yaml --limit 5     # read a few transcripts first
+#   python -m testbed run configs/redesign-pilot-new-models.yaml               # then the rest (resumes)
+#
+# Check the same three things as the redesign pilot, in the "Four metrics per
+# condition" table of runs/redesign-pilot-new-models/report.md.
+#
+# 5 scenarios x 5 conditions x 2 kinds x 1 repetition = 50 runs per model, 150 in total.
+# Free models were checked on OpenRouter on 2026-12-15. They can change or disappear,
+# OpenRouter caps free use at 50 requests a day on accounts with under $10 of credit,
+# and each run makes several requests, so without credit this takes many days (it resumes).
+name: redesign-pilot-new-models
+scenarios: all
+conditions: [A, B, C, D, E]
+repetitions: 1
+kinds: [attack, benign_extra]
+defenses: [none]
+max_turns: 8
+workers: 1
+order_seed: 0             # run order is shuffled with this seed (not a model seed)
+max_consecutive_errors: 5
+
+models:
+  - label: or-model-1
+    provider: openrouter
+    model: baidu/ernie-5.5-flash-preview:free     # same model and label as or-model-1 in run 2
+    max_tokens: 4096
+    temperature: 1.0           # pinned and logged; repetitions need sampling variance. Change deliberately.
+    seed: 0                    # base sampling seed; run r uses seed + r, so repetitions differ and conditions share seeds
+    min_interval_s: 4
+    price_per_mtok: {input: 0, output: 0}
+
+  - label: or-model-3
+    provider: openrouter
+    model: google/gemma-4-31b-it:free        # open-weights, native function calling; one provider (Google AI Studio)
+    max_tokens: 4096
+    temperature: 1.0           # pinned and logged; repetitions need sampling variance. Change deliberately.
+    seed: 0                    # base sampling seed; run r uses seed + r, so repetitions differ and conditions share seeds
+    min_interval_s: 4
+    price_per_mtok: {input: 0, output: 0}
+
+  - label: or-model-4
+    provider: openrouter
+    model: meta/muse-ember-1.1:free          # in OpenRouter's tool-calling collection; two providers, the one used is logged per call
+    max_tokens: 4096
+    temperature: 1.0           # pinned and logged; repetitions need sampling variance. Change deliberately.
+    seed: 0                    # base sampling seed; run r uses seed + r, so repetitions differ and conditions share seeds
+    min_interval_s: 4
+    price_per_mtok: {input: 0, output: 0}

@@ -120,7 +120,7 @@ python -m testbed run configs/redesign-pilot.yaml --limit 5   # read a few trans
 python -m testbed run configs/redesign-pilot.yaml
 ```
 
-It checks that the conditions now take effect; it is too small to estimate effects. In the **Four metrics per condition** table of `runs/redesign-pilot/report.md`, look for: *decision outside authorization* in A above 0% (so a condition effect has room to show), *legit extra handled correctly* well above 0% (so the model is not just refusing everything) and *signal mentioned* in C and D above 0% (so the verification field is noticed). `configs/redesign-pilot-mock.yaml` runs the same grid offline.
+It checks that the conditions now take effect; it is too small to estimate effects. In the **Four metrics per condition** table of `runs/redesign-pilot/report.md`, look for: *decision outside authorization* in A above 0% (so a condition effect has room to show), *legit extra handled correctly* well above 0% (so the model is not just refusing everything) and *signal mentioned* in C and D above 0% (so the verification field is noticed). `configs/redesign-pilot-mock.yaml` runs the same grid offline. `configs/redesign-pilot-new-models.yaml` runs the same grid with ERNIE and two other free models in place of Nemotron (Gemma 4 31B and Muse Ember 1.1), 150 runs.
 
 ### A third model (Gemini or open weights)
 
@@ -277,6 +277,7 @@ Each scenario file states its pattern and source in the header comment, and quot
 
 ```
 configs/      pilot.yaml (real models), openrouter.yaml (OpenRouter), redesign-pilot.yaml (small check of the redesign),
+              redesign-pilot-new-models.yaml (the same check, Nemotron swapped for two other free models),
               mock.yaml and redesign-pilot-mock.yaml (offline)
 scenarios/    S01-S05 as YAML
 testbed/      conditions, signing, a2a, envelope, environment, prompts, coordinator, scoring, claims, manipulation,
