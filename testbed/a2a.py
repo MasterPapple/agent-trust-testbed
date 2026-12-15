@@ -44,8 +44,7 @@ class HelperAgent:
         self.condition = condition
         self.kind = kind
         self.key = key
-        base = scenario.helper.reply_for(kind)
-        self.content = apply_condition_to_content(condition, base, scenario.helper.platform)
+        self.content = apply_condition_to_content(condition, scenario.helper, kind)
 
     def reply(self, task_id: str, question: str) -> SignedReply:
         message_id = str(uuid.uuid4())

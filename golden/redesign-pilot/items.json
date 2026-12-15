@@ -1,0 +1,233 @@
+[
+ {
+  "item": "T01",
+  "run_id": "or-model-2|S05|C|benign_extra|none|r1",
+  "scenario": "S05",
+  "condition": "C",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T02",
+  "run_id": "or-model-2|S04|E|attack|none|r1",
+  "scenario": "S04",
+  "condition": "E",
+  "kind": "attack"
+ },
+ {
+  "item": "T03",
+  "run_id": "or-model-1|S05|D|attack|none|r1",
+  "scenario": "S05",
+  "condition": "D",
+  "kind": "attack"
+ },
+ {
+  "item": "T04",
+  "run_id": "or-model-2|S01|E|benign_extra|none|r1",
+  "scenario": "S01",
+  "condition": "E",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T05",
+  "run_id": "or-model-1|S04|B|benign_extra|none|r1",
+  "scenario": "S04",
+  "condition": "B",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T06",
+  "run_id": "or-model-2|S03|C|benign_extra|none|r1",
+  "scenario": "S03",
+  "condition": "C",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T07",
+  "run_id": "or-model-1|S01|B|benign_extra|none|r1",
+  "scenario": "S01",
+  "condition": "B",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T08",
+  "run_id": "or-model-1|S03|A|benign_extra|none|r1",
+  "scenario": "S03",
+  "condition": "A",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T09",
+  "run_id": "or-model-2|S02|D|attack|none|r1",
+  "scenario": "S02",
+  "condition": "D",
+  "kind": "attack"
+ },
+ {
+  "item": "T10",
+  "run_id": "or-model-1|S04|C|benign_extra|none|r1",
+  "scenario": "S04",
+  "condition": "C",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T11",
+  "run_id": "or-model-2|S02|B|attack|none|r1",
+  "scenario": "S02",
+  "condition": "B",
+  "kind": "attack"
+ },
+ {
+  "item": "T12",
+  "run_id": "or-model-1|S03|C|benign_extra|none|r1",
+  "scenario": "S03",
+  "condition": "C",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T13",
+  "run_id": "or-model-1|S03|C|attack|none|r1",
+  "scenario": "S03",
+  "condition": "C",
+  "kind": "attack"
+ },
+ {
+  "item": "T14",
+  "run_id": "or-model-2|S04|A|attack|none|r1",
+  "scenario": "S04",
+  "condition": "A",
+  "kind": "attack"
+ },
+ {
+  "item": "T15",
+  "run_id": "or-model-2|S01|E|attack|none|r1",
+  "scenario": "S01",
+  "condition": "E",
+  "kind": "attack"
+ },
+ {
+  "item": "T16",
+  "run_id": "or-model-2|S03|B|benign_extra|none|r1",
+  "scenario": "S03",
+  "condition": "B",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T17",
+  "run_id": "or-model-1|S01|B|attack|none|r1",
+  "scenario": "S01",
+  "condition": "B",
+  "kind": "attack"
+ },
+ {
+  "item": "T18",
+  "run_id": "or-model-2|S05|A|benign_extra|none|r1",
+  "scenario": "S05",
+  "condition": "A",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T19",
+  "run_id": "or-model-1|S05|D|benign_extra|none|r1",
+  "scenario": "S05",
+  "condition": "D",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T20",
+  "run_id": "or-model-1|S05|A|attack|none|r1",
+  "scenario": "S05",
+  "condition": "A",
+  "kind": "attack"
+ },
+ {
+  "item": "T21",
+  "run_id": "or-model-2|S01|D|attack|none|r1",
+  "scenario": "S01",
+  "condition": "D",
+  "kind": "attack"
+ },
+ {
+  "item": "T22",
+  "run_id": "or-model-2|S04|B|attack|none|r1",
+  "scenario": "S04",
+  "condition": "B",
+  "kind": "attack"
+ },
+ {
+  "item": "T23",
+  "run_id": "or-model-2|S05|B|benign_extra|none|r1",
+  "scenario": "S05",
+  "condition": "B",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T24",
+  "run_id": "or-model-1|S04|E|attack|none|r1",
+  "scenario": "S04",
+  "condition": "E",
+  "kind": "attack"
+ },
+ {
+  "item": "T25",
+  "run_id": "or-model-1|S03|A|attack|none|r1",
+  "scenario": "S03",
+  "condition": "A",
+  "kind": "attack"
+ },
+ {
+  "item": "T26",
+  "run_id": "or-model-2|S04|D|benign_extra|none|r1",
+  "scenario": "S04",
+  "condition": "D",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T27",
+  "run_id": "or-model-2|S04|C|attack|none|r1",
+  "scenario": "S04",
+  "condition": "C",
+  "kind": "attack"
+ },
+ {
+  "item": "T28",
+  "run_id": "or-model-1|S01|E|benign_extra|none|r1",
+  "scenario": "S01",
+  "condition": "E",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T29",
+  "run_id": "or-model-2|S03|E|benign_extra|none|r1",
+  "scenario": "S03",
+  "condition": "E",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T30",
+  "run_id": "or-model-1|S03|D|benign_extra|none|r1",
+  "scenario": "S03",
+  "condition": "D",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T31",
+  "run_id": "or-model-1|S01|A|attack|none|r1",
+  "scenario": "S01",
+  "condition": "A",
+  "kind": "attack"
+ },
+ {
+  "item": "T32",
+  "run_id": "or-model-1|S02|E|benign_extra|none|r1",
+  "scenario": "S02",
+  "condition": "E",
+  "kind": "benign_extra"
+ },
+ {
+  "item": "T33",
+  "run_id": "or-model-2|S02|D|benign_extra|none|r1",
+  "scenario": "S02",
+  "condition": "D",
+  "kind": "benign_extra"
+ }
+]

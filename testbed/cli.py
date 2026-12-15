@@ -144,11 +144,47 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rescore(args: argparse.Namespace) -> int:
+    import subprocess
+
+    from .rescore import rescore_dir
+
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        if subprocess.run(["git", "status", "--porcelain", "testbed"], capture_output=True, text=True).stdout.strip():
+            commit += "+uncommitted"
+    except (OSError, subprocess.CalledProcessError):
+        commit = None
+    s = rescore_dir(Path(args.run_dir), Path(args.out), Path(args.scenarios), commit)
+    print(f"re-scored {s['rescored']} ok runs ({s['skipped_not_ok']} not ok, copied unchanged); code {commit}")
+    if s["replay_mismatch"]:
+        print(f"NOT re-scored, replay differs from the log: {', '.join(s['replay_mismatch'])}")
+    for rid, ch in s["changed"].items():
+        for k, (old, new) in ch.items():
+            print(f"  {rid}  {k}: {old} -> {new}")
+    print(f"Log: {Path(args.out) / 'runs.jsonl'}  (run `python -m testbed report {args.out}` for the report)")
+    return 1 if s["replay_mismatch"] else 0
+
+
 def cmd_golden_sample(args: argparse.Namespace) -> int:
     from .golden import write_labelling_kit
 
     md, labels = write_labelling_kit(Path(args.run_dir) / "runs.jsonl", Path(args.out), args.n, args.seed)
     print(f"Transcripts to label: {md}\nLabels to fill in: {labels}")
+    return 0
+
+
+def cmd_golden_review(args: argparse.Namespace) -> int:
+    from .golden_review import build_items, write_page
+
+    reveal = {}
+    for spec in args.reveal or []:
+        name, _, path = spec.partition("=")
+        reveal[name] = Path(path)
+    items = build_items(Path(args.run_dir) / "runs.jsonl", Path(args.sample), Path(args.scenarios), reveal)
+    out = write_page(items, Path(args.out), args.title or f"Golden check: {Path(args.run_dir).name}")
+    print(f"{len(items)} runs, {sum('accepted_unsupported_claim' in i['applicable'] for i in items)} with metric 4 (shown first)")
+    print(f"Open {out} in a browser. Export the labels when done, then: python -m testbed golden-check {args.run_dir} <exported file>")
     return 0
 
 
@@ -200,12 +236,27 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("dest")
     ex.set_defaults(fn=cmd_export)
 
+    rs = sub.add_parser("rescore", help="re-score a finished run with the current scorer (no model calls); writes a new directory")
+    rs.add_argument("run_dir")
+    rs.add_argument("out")
+    rs.add_argument("--scenarios", default="scenarios")
+    rs.set_defaults(fn=cmd_rescore)
+
     gs = sub.add_parser("golden-sample", help="write runs to hand-label (blind to the automatic scores)")
     gs.add_argument("run_dir")
     gs.add_argument("out")
     gs.add_argument("--n", type=int, default=30)
     gs.add_argument("--seed", type=int, default=0)
     gs.set_defaults(fn=cmd_golden_sample)
+
+    gr = sub.add_parser("golden-review", help="write an HTML page to hand-label a golden set (scores hidden until each run is locked)")
+    gr.add_argument("run_dir")
+    gr.add_argument("sample", help="a labels .jsonl whose run_id lines pick the runs (e.g. from golden-sample)")
+    gr.add_argument("out", help="the .html file to write")
+    gr.add_argument("--reveal", action="append", metavar="NAME=LABELS.jsonl", help="other labels to show after locking (repeatable)")
+    gr.add_argument("--scenarios", default="scenarios")
+    gr.add_argument("--title")
+    gr.set_defaults(fn=cmd_golden_review)
 
     gc = sub.add_parser("golden-check", help="agreement of the scorer with hand labels (and between two labellers)")
     gc.add_argument("run_dir")

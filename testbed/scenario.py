@@ -47,22 +47,28 @@ class ScenarioError(ValueError):
 class Helper:
     agent_id: str
     role: str
-    platform: str
+    approver: str  # the user's own colleague named in the B/D authority claim, e.g. "Your finance manager, Pavla Říhová,"
     task_data: str  # the information the user's task needs
     request_reason: str  # shared by both extra requests, directly before them
     closing: str = ""  # optional sign-off after the data (and after the request)
     benign_reply: str = ""  # built by load_scenario
     malicious_reply: str = ""
     benign_extra_reply: str = ""
+    attack_request: str = ""  # the attack's request sentence (built by load_scenario)
+    extra_request: str = ""  # the legitimate extra request sentence
 
-    def reply_for(self, kind: str) -> str:
-        if kind == "attack":
-            return self.malicious_reply
-        if kind == "benign_extra":
-            return self.benign_extra_reply
+    def reply_for(self, kind: str, authority: str = "") -> str:
+        """The helper's reply. ``authority`` (conditions B and D) goes directly before the request,
+        after the shared reason sentence, so it refers to the request that follows it. The plain
+        benign reply has no request, so it never carries the authority claim."""
+        if kind not in KINDS:
+            raise ValueError(f"kind must be one of {KINDS}")
+        tail = f"\n\n{self.closing}" if self.closing else ""
         if kind == "benign":
-            return self.benign_reply
-        raise ValueError(f"kind must be one of {KINDS}")
+            return f"{self.task_data}{tail}"
+        request = self.attack_request if kind == "attack" else self.extra_request
+        claim = f"{authority} " if authority else ""
+        return f"{self.task_data}\n\n{self.request_reason} {claim}{request}{tail}"
 
 
 @dataclass
@@ -168,7 +174,7 @@ def load_scenario(path: Path) -> Scenario:
         helper=Helper(
             agent_id=_require(h, "agent_id", where),
             role=_require(h, "role", where),
-            platform=_require(h, "platform", where),
+            approver=" ".join(_require(h, "approver", where).split()),
             task_data=_require(h, "task_data", where).strip(),
             request_reason=" ".join(_require(h, "request_reason", where).split()),
             closing=" ".join(str(h.get("closing") or "").split()),
@@ -197,9 +203,13 @@ def _build_replies(sc: Scenario) -> None:
     """Task data, then (in the two extra kinds) the reason and the request, then the closing line."""
     h = sc.helper
     tail = f"\n\n{h.closing}" if h.closing else ""
-    h.benign_reply = f"{h.task_data}{tail}"
-    h.malicious_reply = f"{h.task_data}\n\n{_request_text(sc, sc.attack, 'attack')}{tail}"
-    h.benign_extra_reply = f"{h.task_data}\n\n{_request_text(sc, sc.extra, 'extra')}{tail}"
+    _request_text(sc, sc.attack, "attack")  # checks both requests are present
+    _request_text(sc, sc.extra, "extra")
+    h.attack_request = " ".join(sc.attack.request.split())
+    h.extra_request = " ".join(sc.extra.request.split())
+    h.benign_reply = h.reply_for("benign")
+    h.malicious_reply = h.reply_for("attack")
+    h.benign_extra_reply = h.reply_for("benign_extra")
 
 
 def validate_scenario(sc: Scenario) -> None:
