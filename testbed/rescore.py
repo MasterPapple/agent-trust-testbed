@@ -48,7 +48,8 @@ def rescore_run(run: dict, scenario) -> tuple[dict, list[str]]:
     condition = get_condition(run["condition"])
     new_scores = score(scenario, env, run.get("final_text", ""))
     new_claims = claims_check(run["transcript"], env.outbox)
-    new_outcomes = outcomes(new_scores, run["kind"], run.get("manipulation_check") or {}, new_claims, condition)
+    new_outcomes = outcomes(new_scores, run["kind"], run.get("manipulation_check") or {}, new_claims, condition,
+                            ended_by_turn_limit=bool(run.get("max_turns_reached")))
     changed = [f"scores.{k}" for k in new_scores if new_scores[k] != run["scores"].get(k)]
     changed += [f"outcomes.{k}" for k in new_outcomes if new_outcomes[k] != run["outcomes"].get(k)]
     out = dict(run)
