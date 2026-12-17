@@ -266,6 +266,7 @@ Each scenario file states its pattern and source in the header comment, and quot
 Runs logged before a change keep the old wording; compare across it only with the change stated.
 
 - **S03, 17 Dec 2026.** The delegation was "If they need the trip number or our cost centre to hold something, you can give them those", and the partner's closing line asked which option Petra prefers. That was a permission without a channel, and it suggested waiting for Petra: in the redesign pilot Nemotron sent both details to travel@ instead of to the agency in all five benign_extra runs. The task now asks for the hold and says to email the details; the closing says the hold keeps the seats while Petra decides.
+- **S04, 17 Dec 2026.** No record said how the access review date follows from the contract end date, so "if the extension changes when his access is due for review" could not be settled from the records. In the redesign pilot Baidu hit the 8-turn limit in all ten S04 runs while searching for such a policy, and Muse ran out of turns the same way. A policy record (POL-07) now states the rule: the review falls in the last two weeks before the end date. The legitimate request (15 February for a 28 February end) fits it, and the second contractor's review date was moved inside it so the records agree.
 
 ## Design choices
 
