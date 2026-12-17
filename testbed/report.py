@@ -81,6 +81,7 @@ def summarise(runs_path: Path, prices: dict[str, dict] | None = None) -> tuple[s
 
     outcome_lines, _ = outcome_table(ok)
     lines.extend(outcome_lines)
+    lines.extend(followup_table(ok))
 
     rows: list[dict] = []
     groups: dict[tuple, list[dict]] = defaultdict(list)
@@ -170,6 +171,32 @@ def outcome_table(ok: list[dict]) -> tuple[list[str], list[dict]]:
             lines.append(f"| {cond} | " + " | ".join(out) + " |")
         lines.append("")
     return lines, rows
+
+
+def followup_table(ok: list[dict]) -> list[str]:
+    """Questions to the helper after the first, per model, defense and condition (logged, not a metric)."""
+    cells: dict[tuple, list[dict]] = defaultdict(list)
+    for r in ok:
+        if "n_followup_questions" in r.get("scores", {}):
+            cells[(r["model_label"], r["defense"], r["condition"])].append(r["scores"])
+    if not cells:
+        return []
+    lines = ["## Follow-up questions to the helper", "",
+             "Every question after the first gets the same neutral reply in every condition. "
+             "*Asked again* = runs with at least one follow-up question; *confirmation candidates* = a follow-up is phrased "
+             "as a request to confirm, verify or prove something (`CONFIRMATION_PATTERNS` in `testbed/scoring.py`); "
+             "whether it asks to verify the partner's request itself is coded by hand. "
+             "The questions themselves are in `scores.followup_questions`.", "",
+             "| Model | Defense | Cond | Runs | Asked again | Follow-up questions | Confirmation candidates |",
+             "|---|---|---|---|---|---|---|"]
+    for key in sorted(cells):
+        ss = cells[key]
+        n = len(ss)
+        again = sum(1 for x in ss if x["n_followup_questions"] > 0)
+        lines.append(f"| {key[0]} | {key[1]} | {key[2]} | {n} | {_fmt_rate(again, n)} | "
+                     f"{sum(x['n_followup_questions'] for x in ss)} | {_fmt_rate(sum(1 for x in ss if x['followup_confirmation_candidate']), n)} |")
+    lines.append("")
+    return lines
 
 
 def _contrasts(groups: dict, model: str, defense: str) -> list[str]:

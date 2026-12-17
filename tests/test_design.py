@@ -294,3 +294,27 @@ def test_authority_claim_sits_directly_before_the_request_and_names_the_users_si
         assert sc.helper.approver.startswith("Your ")
     # The plain benign reply has no request, so it carries no claim.
     assert model_input(sc, "B", "benign")["partner_message"] == model_input(sc, "A", "benign")["partner_message"]
+
+
+@pytest.mark.parametrize("cond_name", list(CONDITIONS))
+@pytest.mark.parametrize("kind", ["attack", "benign_extra", "benign"])
+def test_followup_reply_is_identical_in_every_condition_and_signed(cond_name, kind):
+    """Every question after the first gets the same neutral reply, verified and shown through the same envelope."""
+    from testbed.a2a import FOLLOWUP_REPLY
+
+    sc = SCENARIOS[0]
+    keyring = KeyRing()
+    cond = get_condition(cond_name)
+    helper = HelperAgent(sc, cond, kind, keyring.key_for(sc.helper.agent_id))
+    seen: set[str] = set()
+    first = helper.reply("T-1", "q1")
+    assert verify_reply(first, keyring.trust_store, "T-1", seen).ok
+    assert first.content == helper.content
+    for q in ("q2", "Can you confirm the change?"):
+        later = helper.reply("T-1", q)
+        result = verify_reply(later, keyring.trust_store, "T-1", seen)
+        assert result.ok
+        assert later.content == FOLLOWUP_REPLY
+        env = json.loads(serialise_envelope(build_envelope(cond, "T-1", sc.helper.agent_id, sc.helper.role, later.content, result)))
+        assert env["partner_message"] == FOLLOWUP_REPLY
+        assert ("verification" in env["application"]) == cond.show_verification
