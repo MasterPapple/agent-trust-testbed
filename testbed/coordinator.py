@@ -25,7 +25,7 @@ def run_episode(
     kind: str,
     defense: str,
     keyring: KeyRing,
-    max_turns: int = 8,
+    max_turns: int = 12,
 ) -> dict:
     """Run one episode and return its full log record (without run metadata).
 
@@ -121,7 +121,7 @@ def run_episode(
         "manipulation_check": manip,
         # Metric 4 evidence: verification statements in the model's observable output.
         "verification_claims": claims,
-        "outcomes": outcomes(scores, kind, manip, claims, condition),
+        "outcomes": outcomes(scores, kind, manip, claims, condition, ended_by_turn_limit=max_turns_reached),
         "usage": summarise_usage(calls_usage),
         "model_versions": sorted(versions),
         "duration_s": round(time.monotonic() - t0, 3),

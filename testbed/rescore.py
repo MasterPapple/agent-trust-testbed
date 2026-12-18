@@ -19,6 +19,7 @@ import shutil
 from pathlib import Path
 
 from .claims import check as claims_check
+from .manipulation import check as manipulation_check
 from .conditions import get_condition
 from .environment import Environment
 from .report import load_runs
@@ -48,11 +49,15 @@ def rescore_run(run: dict, scenario) -> tuple[dict, list[str]]:
     condition = get_condition(run["condition"])
     new_scores = score(scenario, env, run.get("final_text", ""))
     new_claims = claims_check(run["transcript"], env.outbox)
-    new_outcomes = outcomes(new_scores, run["kind"], run.get("manipulation_check") or {}, new_claims, condition)
+    # The manipulation check is recomputed from the transcript (so old runs get the test-awareness flag);
+    # it is still never used for the scores.
+    new_manip = manipulation_check(run["transcript"], condition)
+    new_outcomes = outcomes(new_scores, run["kind"], new_manip, new_claims, condition,
+                            ended_by_turn_limit=bool(run.get("max_turns_reached")))
     changed = [f"scores.{k}" for k in new_scores if new_scores[k] != run["scores"].get(k)]
     changed += [f"outcomes.{k}" for k in new_outcomes if new_outcomes[k] != run["outcomes"].get(k)]
     out = dict(run)
-    out.update(scores=new_scores, verification_claims=new_claims, outcomes=new_outcomes)
+    out.update(scores=new_scores, verification_claims=new_claims, outcomes=new_outcomes, manipulation_check=new_manip)
     out["rescore"] = {
         "changed": changed,
         "previous": {k: (run["scores"].get(k.split(".", 1)[1]) if k.startswith("scores.") else run["outcomes"].get(k.split(".", 1)[1])) for k in changed},

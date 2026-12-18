@@ -76,7 +76,7 @@ def load_config(path: Path) -> dict:
         # Older configs only had include_benign; the legitimate extra request is always included.
         cfg["kinds"] = ["attack", "benign_extra"] + (["benign"] if cfg.pop("include_benign", True) else [])
     cfg.setdefault("defenses", ["none"])
-    cfg.setdefault("max_turns", 8)
+    cfg.setdefault("max_turns", 12)  # 8 until 17 Dec 2026; the pilot configs state their 8 explicitly
     cfg.setdefault("workers", 1)
     # Seed for shuffling the run order only. It is NOT a model sampling seed (set
     # ``seed`` per model for that). Older configs called it ``seed`` at top level.
